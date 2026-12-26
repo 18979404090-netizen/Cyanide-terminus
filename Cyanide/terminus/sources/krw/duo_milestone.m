@@ -676,15 +676,46 @@ static BOOL RCIsKernelPointer(uint64_t value) {
         (value & RCVASign()) != 0;
 }
 
+/* iPhone18,x / iPhone19,x and iPad17,x+ tag kernel heap memory (MTE). */
+static BOOL RCKernelUsesMTE(void) {
+    static dispatch_once_t once;
+    static BOOL usesMTE;
+    dispatch_once(&once, ^{
+        char machine[64] = {0};
+        size_t size = sizeof(machine);
+        if (sysctlbyname("hw.machine", machine, &size, NULL, 0) != 0) return;
+        if (strncmp(machine, "iPhone", 6) == 0) {
+            usesMTE = atoi(machine + 6) >= 18;
+        } else if (strncmp(machine, "iPad", 4) == 0) {
+            usesMTE = atoi(machine + 4) >= 17;
+        }
+    });
+    return usesMTE;
+}
+
+/* On MTE kernels a heap pointer keeps its logical tag in bits 59:56 and the
+ * top nibble stays 0xf; PAC lives below the top byte.  RCCanonicalize sets
+ * the whole top byte to 0xff, which drops the tag: reading 0xfffffe1f51fb7220
+ * for the object at 0xf9fffe1f51fb7220 is a "Kernel tag check fault" panic
+ * (iPhone18,2, 2026-12-26).  Put the tag back after canonicalizing. */
+static uint64_t RCRestoreMTETag(uint64_t raw, uint64_t canonical) {
+    if (!canonical || !RCKernelUsesMTE() || (raw >> 60) != 0xf) {
+        return canonical;
+    }
+    return (canonical & ~kDuoTagMask) | (raw & kDuoTagMask);
+}
+
 static uint64_t RCPointerForAccess(uint64_t raw) {
     if (!raw) return 0;
-    /* Always strip the ptrauth/tag bits before the value is used as an
+    /* Always strip the ptrauth bits before the value is used as an
      * address.  The old tag-tolerant RCIsKernelPointer let signed pointers
      * such as 0xf0fffe019eff4580 through unchanged, and the following krw
-     * read then faulted at that signed address. */
+     * read then faulted at that signed address.  That was a device without
+     * MTE, where the top byte is PAC.  On MTE devices the tag nibble is part
+     * of the address and is kept (RCRestoreMTETag). */
     uint64_t canonical = RCCanonicalize(raw);
     if (!RCIsKernelPointer(canonical)) return 0;
-    return canonical;
+    return RCRestoreMTETag(raw, canonical);
 }
 
 BOOL RCDuoWorkerIsKernelPointer(uint64_t value) {
@@ -704,6 +735,9 @@ static uint64_t RCDecodeSMRPointer(uint64_t raw) {
         value = (value & ~0x3fffULL & ~sign) | sign;
     } else {
         value &= ~0x1fULL;
+        /* Unencoded form: the raw value is a plain heap pointer, so it
+         * carries the MTE tag like any other. */
+        return RCRestoreMTETag(raw, RCCanonicalize(value));
     }
     uint64_t canonical = RCCanonicalize(value);
     return canonical;

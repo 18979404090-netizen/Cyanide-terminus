@@ -16205,7 +16205,39 @@ UIViewController *settings_make_daemons_viewer(void)
     return [[DaemonsViewController alloc] init];
 }
 
+// The kernel-reading tools below decoded heap pointers with xpaci(), which
+// drops the MTE tag on iPhone18,x and newer and panicked the kernel (Kernel
+// tag check fault, Cyanide-terminus issue #1). They now use kptr_strip(),
+// which keeps the tag, but that is not yet confirmed on an MTE device. Until
+// it is, hide them there. Set to YES once Process Viewer, File Browser,
+// Daemon Manager, System Info and Cache Cleaner run clean on an iPhone 17 Pro
+// Max.
+static const BOOL kKernelToolsVerifiedOnMTE = NO;
+
+static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
+{
+    if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
+    static NSSet<NSString *> *tools;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        tools = [NSSet setWithArray:@[ @"procmgr", @"filebrowser", @"daemons",
+                                       @"sysinfo", @"cleaner" ]];
+    });
+    NSString *custom = row[@"custom"];
+    return custom && [tools containsObject:custom];
+}
+
 - (NSArray<NSDictionary *> *)allSystemBundleRows
+{
+    NSArray<NSDictionary *> *rows = [self allSystemBundleRowsUnfiltered];
+    NSIndexSet *keep = [rows indexesOfObjectsPassingTest:
+        ^BOOL(NSDictionary *row, NSUInteger idx, BOOL *stop) {
+            return !settings_is_mte_hidden_tool(row);
+        }];
+    return [rows objectsAtIndexes:keep];
+}
+
+- (NSArray<NSDictionary *> *)allSystemBundleRowsUnfiltered
 {
     return @[
         @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
