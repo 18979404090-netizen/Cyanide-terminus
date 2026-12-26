@@ -443,6 +443,11 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
              * TerminusResolvedProcTaskOffset. */
             offsets.proc_pid_hash_link = 0xa0;
             offsets.proc_pid = 0x60;
+            /* p_comm, as on the other 39-bit 24A446 rows (iPhone17,5,
+             * iPhone14,2) and the A13.  The base table's 0x56d is p_name on
+             * the M-series 24A94425 kernel; inherited here it made the
+             * SpringBoard by-name lookup miss (Cyanide-terminus issue #3). */
+            offsets.proc_name = 0x55c;
             offsets.proc_task = 0;
             offsets.task_itk_space = 0x310;
             if (TerminusResolvedAllproc) offsets.allproc = TerminusResolvedAllproc;
