@@ -23,6 +23,7 @@
 #import "kexploit/offsets.h"
 #import "kexploit/terminus_backend.h"
 #import "kexploit/terminus_duo_selftest.h"
+#import "kexploit/terminus_prober.h"
 #import "kexploit/krw.h"
 #import "tweaks/sbcustomizer.h"
 #import "tweaks/location_services.h"
@@ -10288,6 +10289,29 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     runCompletionMessage = @"Terminus VM dump complete.";
                     return;
                 }
+                if (passed && [d boolForKey:@"TerminusOffsetProbe"]) {
+                    // Read-only on-device offset reporter. Builds a device /
+                    // profile / kernel-R/W / RemoteCall-offset report, echoes
+                    // it to the user log (copyable), and saves a shareable
+                    // copy under Documents for attaching to a Terminus PR.
+                    log_user("[TERMINUS] Offset probe: starting\n");
+                    NSString *savedPath = nil;
+                    NSString *report = TerminusProberRunAndSave(YES, &savedPath);
+                    for (NSString *reportLine in
+                         [report componentsSeparatedByString:@"\n"]) {
+                        log_user("%s\n", reportLine.UTF8String ?: "");
+                    }
+                    if (savedPath.length) {
+                        log_user("[TERMINUS] Offset probe report saved: %s\n",
+                                 savedPath.UTF8String);
+                    }
+                    runSucceeded = YES;
+                    runCompletionMessage = savedPath.length ?
+                        [NSString stringWithFormat:
+                            @"Terminus offset report saved to %@", savedPath] :
+                        @"Terminus offset report generated (see log).";
+                    return;
+                }
                 if (passed && [d boolForKey:@"TerminusDuoObjCTest"]) {
                     if (TerminusDuoRemoteCallSupported()) {
                         log_user("[TERMINUS] Duo r_* layer test: starting\n");
@@ -16105,7 +16129,11 @@ UIViewController *settings_make_daemons_viewer(void)
             if (n == 0) return 0;
             return self.changelogExpanded ? n + 2 : 1;
         }
-        case RootSectionActions:        return 5;
+        case RootSectionActions:
+            // One extra "Terminus Offset Probe" action on the iOS 27 (Terminus)
+            // era only; the DarkSword-era builds (iOS 17-26) do not show it.
+            return ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion
+                        >= 27) ? 6 : 5;
         case RootSectionTweakBundles:   return (NSInteger)self.tweakBundleRows.count;
         case RootSectionInDev:         return (NSInteger)self.inDevBundleRows.count;
         case RootSectionSystemBundles:  return (NSInteger)self.systemBundleRows.count;
@@ -18734,11 +18762,20 @@ void cyanide_present_contact(UIViewController *host)
             color  = UIColor.systemRedColor;
             cell.textLabel.text = @"Reset All Packages";
             cell.detailTextLabel.text = anyInstalledOrQueued ? nil : @"Nothing active";
-        } else {
+        } else if (indexPath.row == 4) {
             rowEnabled = YES;
             symbol = @"arrow.down.circle.fill";
             color  = UIColor.systemBlueColor;
             cell.textLabel.text = @"Check for Updates";
+        } else {
+            // Row 5 (iOS 27 / Terminus era only -- see numberOfRowsInSection).
+            // Read-only device/profile/offset report for contributors.
+            rowEnabled = supported;
+            symbol = @"doc.text.magnifyingglass";
+            color  = UIColor.systemTealColor;
+            cell.textLabel.text = @"Terminus Offset Probe";
+            cell.detailTextLabel.text = supported ? @"Share a report for new-device support"
+                                                  : @"Unsupported device";
         }
 
         UIColor *effectiveColor = rowEnabled ? color : UIColor.tertiaryLabelColor;
@@ -19747,6 +19784,145 @@ void cyanide_present_contact(UIViewController *host)
     });
 }
 
+// Terminus Offset Probe: a read-only, shareable report for contributors adding
+// support for a new device/build. Brings up kernel R/W, dumps the device
+// identity, the matched profile and its capabilities, proof-of-KRW, and (when a
+// RemoteCall target exists) the runtime-resolved RemoteCall offsets, then hands
+// the saved file to a share sheet. No tweaks are applied.
+- (void)presentOffsetProbeLogAndRun
+{
+    LogViewController *log = [[LogViewController alloc] init];
+    log.title = @"Offset Probe";
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:log];
+    __weak UINavigationController *weakNav = nav;
+    __weak LogViewController *weakLog = log;
+    log.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemDone
+                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
+        [weakNav.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+    }]];
+    // Works from the start: the RemoteCall step has no time limit, and a run
+    // that hangs there is the one worth sharing. Until the report is finished
+    // it shares the log so far. finishedPath is only touched on main.
+    __block NSString *finishedPath = nil;
+    log.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
+        initWithBarButtonSystemItem:UIBarButtonSystemItemAction
+                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
+        LogViewController *lv = weakLog;
+        if (!lv || lv.presentedViewController) return;
+        NSString *text = nil;
+        NSString *path = finishedPath;
+        if (!path) {
+            text = [@"(offset probe log, report not finished)\n"
+                stringByAppendingString:log_inapp_buffer_snapshot() ?: @""];
+            path = TerminusProberWriteReportToDocuments(text);
+        }
+        id item = path.length ? (id)[NSURL fileURLWithPath:path] : (id)text;
+        UIActivityViewController *av = [[UIActivityViewController alloc]
+            initWithActivityItems:@[item] applicationActivities:nil];
+        av.popoverPresentationController.barButtonItem =
+            lv.navigationItem.rightBarButtonItem;
+        [lv presentViewController:av animated:YES completion:nil];
+    }]];
+
+    // The log can stay silent for minutes, so show a spinner and a running
+    // clock above the title until the report is done.
+    UIBarButtonItem *shareItem = log.navigationItem.rightBarButtonItem;
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
+    [spinner startAnimating];
+    log.navigationItem.rightBarButtonItems =
+        @[shareItem, [[UIBarButtonItem alloc] initWithCustomView:spinner]];
+    log.navigationItem.prompt = @"Probe running… 0:00 (can take 5 minutes)";
+    NSDate *started = [NSDate date];
+    NSString *(^elapsed)(void) = ^NSString *{
+        int s = (int)-started.timeIntervalSinceNow;
+        return [NSString stringWithFormat:@"%d:%02d", s / 60, s % 60];
+    };
+    NSTimer *clock = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
+        LogViewController *lv = weakLog;
+        if (!lv) { [t invalidate]; return; }
+        lv.navigationItem.prompt = [NSString stringWithFormat:
+            @"Probe running… %@ (can take 5 minutes)", elapsed()];
+    }];
+    // Common modes: keeps ticking while the log is being scrolled.
+    [NSRunLoop.mainRunLoop addTimer:clock forMode:NSRunLoopCommonModes];
+    void (^stopRunning)(NSString *) = ^(NSString *status) {   // main thread only
+        [clock invalidate];
+        LogViewController *lv = weakLog;
+        lv.navigationItem.rightBarButtonItems = @[shareItem];
+        lv.navigationItem.prompt = status;
+    };
+
+    [self presentViewController:nav animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            if (!settings_try_claim_actions_lock(
+                    "Offset Probe",
+                    "[PROBE] Another action is already running; try again when it has finished.")) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    stopRunning(@"Not started: another action is running");
+                });
+                return;
+            }
+            NSString *report = nil;
+            NSString *savedPath = nil;
+            @try {
+                log_user("[PROBE] Generating Terminus offset report (no tweaks are applied)…\n");
+                report = TerminusProberGenerateReport(YES, ^(NSString *line) {
+                    log_user("%s\n", line.UTF8String ?: "");
+                });
+                savedPath = TerminusProberWriteReportToDocuments(report);
+            } @finally {
+                settings_release_actions_lock();
+            }
+            NSString *finalPath = savedPath;
+            NSString *finalReport = report;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                stopRunning(finalReport.length
+                    ? [NSString stringWithFormat:@"Probe finished in %@. Tap share to send it.", elapsed()]
+                    : @"Probe stopped without a report");
+                if (!weakLog) return;
+                if (finalReport.length == 0) {
+                    log_user("[PROBE] No report was produced; nothing to share.\n");
+                    return;
+                }
+                if (finalPath.length) {
+                    finishedPath = finalPath;
+                    log_user("[PROBE] Report saved: %s\n", finalPath.UTF8String);
+                } else {
+                    log_user("[PROBE] Could not write a file; the share button sends the log.\n");
+                }
+                log_user("[PROBE] Tap the share button (top right) to send it.\n");
+            });
+        });
+    }];
+}
+
+- (void)runTerminusOffsetProbe
+{
+    if (!settings_device_supported()) {
+        settings_simple_alert(self, @"Not Supported", settings_unsupported_message());
+        return;
+    }
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:@"Terminus Offset Probe?"
+                         message:@"Brings up kernel R/W and collects a read-only device, "
+                                  "profile and offset report you can share with the project "
+                                  "to help add support for new devices. No tweaks are applied.\n\n"
+                                  "On A18 / M4 a run can reboot the device, and resolving the "
+                                  "RemoteCall offsets can require a reboot afterward."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel"
+                                           style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [ac addAction:[UIAlertAction actionWithTitle:@"Run Probe"
+                                           style:UIAlertActionStyleDefault
+                                         handler:^(UIAlertAction *_) {
+        [weakSelf presentOffsetProbeLogAndRun];
+    }]];
+    settings_present_controller(ac, self);
+}
+
 - (void)runSupervisionAction:(NSString *)action
 {
     if (!settings_device_supported()) return;
@@ -20566,6 +20742,8 @@ void cyanide_present_contact(UIViewController *host)
             settings_present_controller(ac, self);
         } else if (indexPath.row == 4) {
             [[UpdateChecker shared] checkForUpdatesManuallyFrom:self];
+        } else if (indexPath.row == 5) {
+            [self runTerminusOffsetProbe];
         }
     }
 
