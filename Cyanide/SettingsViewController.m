@@ -4050,6 +4050,7 @@ BOOL settings_krw_reattach_suppressed(void)
 static void settings_install_terminus_helper_for_background(void)
 {
     if (!terminus_backend_target_supported()) return;
+    if (!terminus_backend_launchd_remote_call_supported()) return;
     if (terminus_backend_is_helper_process() ||
         terminus_backend_is_helper_client()) return;
     if (terminus_backend_helper_waiting_for_self()) return;
@@ -13425,6 +13426,12 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason)
 // (init failure).
 static int pm_launchd_session_ensure_locked(const char *what)
 {
+    if (!terminus_backend_launchd_remote_call_supported()) {
+        printf("[PROCMGR] fastkill: %s refused — launchd RemoteCall is disabled "
+               "on this A13 target (arming launchd wedges a launchd thread and "
+               "panics the device); use the Duo SpringBoard path\n", what);
+        return -7;
+    }
     // Never warm while a previous session's teardown is still running outside
     // the lock (see gPMTeardownInFlight). Waiting here, under pm_kill_lock, is
     // deadlock-free: the teardown took the session and released the lock
@@ -13674,6 +13681,12 @@ bool terminus_backend_install_helper_with_handoff(bool handoff)
     }
     if (terminus_backend_helper_waiting_for_self()) return true;
     if (!terminus_backend_target_supported()) return false;
+    if (!terminus_backend_launchd_remote_call_supported()) {
+        printf("[TERMINUS] persistent helper disabled on this A13 target — "
+               "the legacy launchd RemoteCall path wedges launchd threads; "
+               "using the local Duo SpringBoard target session instead\n");
+        return false;
+    }
     if (!kexploit_krw_ready()) return false;
 
     NSString *executable = NSBundle.mainBundle.executablePath;
