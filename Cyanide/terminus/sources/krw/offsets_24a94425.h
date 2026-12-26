@@ -326,8 +326,10 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone12,3") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156A13;
-        /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — Terminus PR #8 by @elixss; unverified. */
-        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone18,2") &&
+        /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — Terminus PR #8 by @elixss; unverified.
+         * iPhone 17 Pro (iPhone18,1 / 24B156), same offsets — PR #26 by @KieranK07; unverified here. */
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone18,1") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone18,2")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156H18;
         /* iPhone 16e (iPhone17,5 / 24A446) — Terminus PR #13 by @amania-Jailbreak; unverified. */
