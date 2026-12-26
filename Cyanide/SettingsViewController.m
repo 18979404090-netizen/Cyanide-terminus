@@ -10699,7 +10699,14 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     } else if (!gravityLiteEnabled) {
                         __sync_lock_test_and_set(&g_gravitylite_background_armed, 0);
                         settings_stop_gravity_motion();
-                        gravitylite_stop_in_session();
+                        // Only remote-stop Gravity when it was actually applied.
+                        // On A13 the post-tweak Duo session can wedge on this
+                        // SBIconController query even when Gravity was never
+                        // enabled; the run then never reaches session teardown.
+                        if (settings_tweak_is_applied(kSettingsGravityLiteEnabled)) {
+                            gravitylite_stop_in_session();
+                            settings_mark_tweak_applied(kSettingsGravityLiteEnabled, NO);
+                        }
                     }
 
                     if (runStatBar) {
@@ -10889,10 +10896,14 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                                  ok ? "[OK]" : "[WARN]",
                                  ok ? "overlay active" : "did not install cleanly");
                         if (!ok) [runWarnings addObject:@"Dynamic Stage Lite"];
-                    } else if (!stageStripEnabled) {
+                    } else if (!stageStripEnabled &&
+                               settings_tweak_is_applied(kSettingsStageStripEnabled)) {
                         // Uninstall path: tear down the overlay if one survived
-                        // from a prior Run. No-op when the strip was never up.
+                        // from a prior Run. Do not touch the target session when
+                        // the strip was never applied — on A13 those post-tweak
+                        // remote calls can wedge and stall installer completion.
                         stagestrip_stop_in_session();
+                        settings_mark_tweak_applied(kSettingsStageStripEnabled, NO);
                     }
 
                     // Apply the icon grid, Dock contents, and page
