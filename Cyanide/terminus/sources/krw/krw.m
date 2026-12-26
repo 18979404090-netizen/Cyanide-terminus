@@ -255,6 +255,16 @@ static BOOL ProfileAcceptsCompletedModelLoad(const KRWTargetProfile *profile) {
         strcmp(profile->machine, "iPhone16,2") == 0;
 }
 
+// H12's native zero carrier leaves parser residue in the target. The
+// unsigned-max store that follows hides it under a kernel pointer, but a small
+// value comes out wrong: on iPhone12,3/24B156, 0x2 landed as 0x8707 and 0x304
+// as 0x9a97. Clear the target through the residue-free direct route for those.
+static BOOL NeedsH12CleanZero(const KRWTargetProfile *profile,
+                              uint64_t value) {
+    return profile && profile->hwxCPUSubtype == 3 &&
+        profile->zeroMapCount == 1 && value != 0 && (value >> 48) == 0;
+}
+
 static NSString *ComposedExactWriteRoute(const KRWTargetProfile *profile) {
     return profile && profile->zeroMapCount == 2 ?
         @"h18_zero_max" : @"h12_zero_max";
@@ -2967,6 +2977,16 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     return YES;
 }
 
+- (BOOL)h12CleanWrite64AtAddress:(uint64_t)address
+                           value:(uint64_t)value
+                      loadResult:(KRWModelLoadResult * _Nullable * _Nullable)loadResult
+                           error:(NSError **)error {
+    if (loadResult) *loadResult = nil;
+    return [self write64ExactAtAddress:address value:0 error:error] &&
+        [self write64MaxAtAddress:address value:value
+                       loadResult:loadResult error:error];
+}
+
 - (BOOL)write64ExactAtAddress:(uint64_t)address
                          value:(uint64_t)value
                          error:(NSError **)error {
@@ -2988,11 +3008,16 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         // Clear the target first so the unsigned-max carrier produces the
         // requested value exactly. UINT64_MAX needs no destructive clear.
         const BOOL transientTargetZero = value != UINT64_MAX;
-        BOOL issued = transientTargetZero ?
+        const BOOL cleanZero = NeedsH12CleanZero(_profile, value);
+        BOOL issued = cleanZero ?
+            [self h12CleanWrite64AtAddress:address value:value
+                                loadResult:NULL error:error] :
+            transientTargetZero ?
             [self bootstrapWrite64AtAddress:address value:value error:error] :
             [self write64MaxAtAddress:address value:value error:error];
         if (!issued) return NO;
-        NSString *route = ComposedExactWriteRoute(_profile);
+        NSString *route = cleanZero ? @"h12_direct_zero_max" :
+            ComposedExactWriteRoute(_profile);
         // H18 loadModelData can return before the final mapped store is
         // visible. Its hardware-bounded completion window does not apply to
         // the synchronous H12 post-store reject.
@@ -4520,6 +4545,11 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         route = @"max-no-zero";
         issued = [self write64MaxAtAddress:address value:value
                                  loadResult:&maxResult error:&writeError];
+    } else if (NeedsH12CleanZero(_profile, value)) {
+        route = @"h12-direct-zero-max";
+        issued = [self h12CleanWrite64AtAddress:address value:value
+                                     loadResult:&maxResult
+                                          error:&writeError];
     } else if (UsesComposedExactWrite(_profile)) {
         route = ComposedExactWriteRoute(_profile);
         issued = [self bootstrapWrite64AtAddress:address value:value
@@ -4559,6 +4589,10 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         rollbackIssued = [self write64MaxAtAddress:address value:baseline
                                          loadResult:&rollbackMax
                                               error:&rollbackError];
+    } else if (NeedsH12CleanZero(_profile, baseline)) {
+        rollbackIssued = [self h12CleanWrite64AtAddress:address value:baseline
+                                             loadResult:&rollbackMax
+                                                  error:&rollbackError];
     } else if (UsesComposedExactWrite(_profile)) {
         rollbackIssued = [self bootstrapWrite64AtAddress:address
                                                    value:baseline
