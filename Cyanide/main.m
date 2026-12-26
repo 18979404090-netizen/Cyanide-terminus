@@ -42,7 +42,9 @@
 
     UILabel *message = [UILabel new];
     message.text = [settings_unsupported_message() stringByAppendingString:
-                    @"\n\nCyanide can't run here. Please uninstall it."];
+                    settings_unsupported_may_change()
+                        ? @"\n\nCyanide can't run on this device yet."
+                        : @"\n\nCyanide can't run here. Please uninstall it."];
     message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     message.adjustsFontForContentSizeCategory = YES;
     message.textColor = UIColor.secondaryLabelColor;

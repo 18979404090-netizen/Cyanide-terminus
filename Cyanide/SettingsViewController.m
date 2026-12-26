@@ -3008,6 +3008,13 @@ BOOL settings_device_supported(void)
     return ios17to18 || ios26;
 }
 
+// iOS 27 support grows one device/build profile at a time, so an unsupported
+// iOS 27 device may be added later; anything older will not change.
+BOOL settings_unsupported_may_change(void)
+{
+    return settings_compare_system_version(@"27.0") != NSOrderedAscending;
+}
+
 NSString *settings_unsupported_message(void)
 {
     NSString *version = UIDevice.currentDevice.systemVersion ?: @"unknown";
@@ -3015,14 +3022,27 @@ NSString *settings_unsupported_message(void)
     return [NSString stringWithFormat:@"VPhone debug build is bypassing Cyanide's iOS version gate on iOS %@.", version];
 #endif
     if (settings_compare_system_version(@"27.0") != NSOrderedAscending) {
+        // Issue #5: say exactly what was detected and why, so people on an
+        // unlisted model (e.g. iPhone 18 Pro Max) know it is expected.
+        char machine[64] = {0}, build[32] = {0};
+        size_t machineSize = sizeof(machine), buildSize = sizeof(build);
+        if (sysctlbyname("hw.machine", machine, &machineSize, NULL, 0) != 0)
+            strlcpy(machine, "unknown", sizeof(machine));
+        if (sysctlbyname("kern.osversion", build, &buildSize, NULL, 0) != 0)
+            strlcpy(build, "unknown", sizeof(build));
         return [NSString stringWithFormat:
-            @"Not supported yet on iOS %@: this device/build has no validated "
-             "Terminus ANE profile in Cyanide.", version];
+            @"Not supported yet: %s on iOS %@ (%s).\n\n"
+             "On iOS 27, Cyanide only runs on device and build pairs whose "
+             "kernel offsets have been ported and tested. Other models, "
+             "including A14 and newer, need more kernel read/write offsets "
+             "before they can be added.\n\n"
+             "The supported list is at github.com/kolbicz/Cyanide-terminus.",
+            machine, version, build];
     }
     if (is_unsupported_new_device()) {
-        return @"Not supported on this device: Memory Integrity Enforcement "
-                "(iPhone 17 and newer, M5 iPad Pro) blocks the kernel exploit "
-                "this relies on.";
+        return @"Not supported on this device on this iOS version: Memory "
+                "Integrity Enforcement (iPhone 17 and newer, M5 iPad Pro) "
+                "blocks the DarkSword exploit used on iOS 17 to 26.";
     }
     return [NSString stringWithFormat:@"Not supported on iOS %@. Supported: iOS/iPadOS 17.0-18.7.1, 26.0-26.0.1, or a validated Terminus iOS 27 target.", version];
 }
