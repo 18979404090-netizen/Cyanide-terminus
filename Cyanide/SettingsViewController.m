@@ -22,6 +22,7 @@
 #import "kexploit/kexploit_opa334.h"
 #import "kexploit/offsets.h"
 #import "kexploit/terminus_backend.h"
+#import "kexploit/terminus_duo_selftest.h"
 #import "kexploit/krw.h"
 #import "tweaks/sbcustomizer.h"
 #import "tweaks/location_services.h"
@@ -72,6 +73,8 @@ extern int proc_name(int pid, void *buffer, uint32_t buffersize);
 #import <mach/mach.h>
 #import <mach/mach_host.h>
 #import <mach/host_info.h>
+extern kern_return_t mach_vm_allocate(task_t task, mach_vm_address_t *addr, mach_vm_size_t size, int flags);
+extern kern_return_t mach_vm_deallocate(task_t task, mach_vm_address_t addr, mach_vm_size_t size);
 #import "DSKeepAlive.h"
 #import "TaskRop/RemoteCall.h"
 #import "TaskRop/Exception.h"   // round 21: excport lifecycle gate
@@ -799,6 +802,7 @@ static volatile int g_livewp_live_running = 0;
 static volatile int g_livewp_live_stop_requested = 0;
 
 static void settings_mark_tweak_applied(NSString *key, BOOL applied);
+static BOOL settings_sbtools_has_changes(NSUserDefaults *d);
 static void settings_notify_package_queue_changed_async(void);
 
 static BOOL settings_gravity_motion_can_remote_call(uint64_t generation,
@@ -1640,6 +1644,10 @@ BOOL settings_tweak_is_applied(NSString *key)
 BOOL settings_tweak_needs_apply(NSString *key)
 {
     if (!key) return NO;
+    // With nothing changed from Apple's look a run skips SpringBoard Tools, so
+    // it would otherwise stay "pending" forever.
+    if ([key isEqualToString:kSettingsSBToolsWithTweaks] &&
+        !settings_sbtools_has_changes(NSUserDefaults.standardUserDefaults)) return NO;
     if (!settings_tweak_is_applied(key)) return YES;
     NSMutableSet *requested = settings_reapply_requested_set();
     @synchronized (requested) { return [requested containsObject:key]; }
@@ -3393,6 +3401,24 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
         return YES;
     }
 
+    if (TerminusDuoRemoteCallSupported()) {
+        if (g_springboard_connect_progress) g_springboard_connect_progress();
+        log_user("[SESSION] Opening Duo SpringBoard session...\n");
+        NSString *duoError = nil;
+        if (TerminusDuoGeneralSessionStart(&duoError)) {
+            g_springboard_rc_ready = 1;
+            g_springboard_session_seen = 1;
+            g_springboard_sandbox_escaped = 0;
+            settings_notify_remote_call_state_changed();
+            log_user("[SESSION] Duo SpringBoard session opened (pid=%d)\n",
+                     remote_call_current_pid());
+            return YES;
+        }
+        log_user("[SESSION] Duo SpringBoard session failed: %s\n",
+                 duoError.UTF8String ?: "unknown");
+        return NO;
+    }
+
     // Round 35: a FRESH hijack must wait out the activation settle window. Arming
     // (set_exception_ports → AMFI global entitlement lock) while runningboardd /
     // PerfPowerServices run task_policy_set on our task at launch/activation is
@@ -3492,6 +3518,17 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
 static void settings_destroy_springboard_remote_call_locked_internal_ex(const char *reason, BOOL notifyState, BOOL preserveApplied)
 {
     if (!g_springboard_rc_ready) return;
+
+    if (TerminusDuoRemoteCallSupported()) {
+        printf("[SETTINGS] stopping Duo SpringBoard session%s%s\n",
+               reason ? ": " : "", reason ?: "");
+        TerminusDuoGeneralSessionStop();
+        g_springboard_rc_ready = 0;
+        g_springboard_sandbox_escaped = 0;
+        if (notifyState)
+            settings_notify_remote_call_state_changed_preserving_applied(preserveApplied);
+        return;
+    }
 
     printf("[SETTINGS] destroying SpringBoard RemoteCall session%s%s\n",
            reason ? ": " : "", reason ?: "");
@@ -9347,7 +9384,7 @@ static void settings_schedule_live_apply_for_key(NSString *key)
                 SettingsDarkTweaksResult result = settings_apply_dark_tweaks_from_defaults_locked(d, onlyKeys);
                 bool ok = settings_dark_tweaks_result_all_ok(result);
                 settings_mark_dark_tweak_results(d, result, onlyKeys);
-                printf("[SETTINGS] live DarkSword memory patch results appLib=%d flyIn=%d wake=%d backlight=%d dblTap=%d drag=%d categoryOK=%d\n",
+                printf("[SETTINGS] live SpringBoard tweak results appLib=%d flyIn=%d wake=%d backlight=%d dblTap=%d drag=%d categoryOK=%d\n",
                        [d boolForKey:kSettingsDSDisableAppLibrary] ? result.disableAppLibrary : -1,
                        [d boolForKey:kSettingsDSDisableIconFlyIn] ? result.disableIconFlyIn : -1,
                        [d boolForKey:kSettingsDSZeroWakeAnimation] ? result.zeroWakeAnimation : -1,
@@ -9550,6 +9587,7 @@ void settings_register_defaults(void)
         kSettingsDSDragCoefficientValue:   @0.5,
 
         kSettingsLayoutExtrasEnabled:       @NO,
+        kSettingsSBToolsWithTweaks:         @NO,
         kSettingsLayoutHomeExtraLeft:       @0,
         kSettingsLayoutHomeExtraRight:      @0,
         kSettingsLayoutHomeExtraTop:        @0,
@@ -9677,6 +9715,17 @@ void settings_register_defaults(void)
         }
         [defaults setBool:YES forKey:kSettingsA18ShapeThreeGBMigration];
         [defaults synchronize];
+    }
+    // One-time on iOS 27: SpringBoard Tools isn't adapted to it yet, so turn
+    // off a persisted "on". Turning it back on afterwards is respected.
+    static NSString * const kSettingsSBToolsOffIOS27Migration =
+        @"cyanide.sbtools.offIOS27.v1";
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27 &&
+        ![defaults boolForKey:kSettingsSBToolsOffIOS27Migration]) {
+        [defaults setBool:NO forKey:kSettingsSBToolsWithTweaks];
+        [defaults setBool:YES forKey:kSettingsSBToolsOffIOS27Migration];
+        [defaults synchronize];
+        printf("[SETTINGS] SpringBoard Tools turned off (not adapted to iOS 27 yet)\n");
     }
     // One-time: the single "Dock extra horizontal" padding became separate
     // left/right sliders. Seed both new keys from any persisted old value so an
@@ -9973,7 +10022,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (runGravityLite) [enabledTweaks addObject:[NSString stringWithFormat:@"gravity(%ld%%)", (long)[d integerForKey:kSettingsGravityLiteMagnitudePct]]];
             if (runCarPlaySiri) [enabledTweaks addObject:@"carplay-without-siri"];
             if (runPowercuff) [enabledTweaks addObject:[NSString stringWithFormat:@"power(%@)", [d stringForKey:kSettingsPowercuffLevel] ?: @"nominal"]];
-            if (runDarkTweaks) [enabledTweaks addObject:@"dark"];
+            if (runDarkTweaks) [enabledTweaks addObject:@"springboard-tweaks"];
             if (runThemer) [enabledTweaks addObject:@"themer"];
             if (runSnowBoardLite) [enabledTweaks addObject:@"snowboardlite"];
             if (runSBTools) [enabledTweaks addObject:@"springboard-tools"];
@@ -10089,14 +10138,290 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                              foundProc != 0 && foundProc == tailProc);
                     passed = passed && foundProc != 0 && foundProc == tailProc;
                 }
+                if (passed && [d boolForKey:@"TerminusVMDump"]) {
+                    // Safe diagnostic: only read the two vm_map objects and the
+                    // task->map fields. Never dereference a header link here.
+                    // The previous RemoteCall run dereferenced 0xffffff8000000000
+                    // because the iOS 27 vm_map header/entry layout is newer than
+                    // offsets.m (map+0x18 holds 0x8000000000, not an entry pointer).
+                    struct { const char *label; uint64_t proc; } maps[2] = {
+                        { "SB",   proc_find_by_name("SpringBoard") },
+                        { "KMAP", proc_find(0) },
+                    };
+                    for (int m = 0; m < 2; m++) {
+                        uint64_t proc = maps[m].proc;
+                        uint64_t task = proc ? proc_task(proc) : 0;
+                        uint64_t raw = (task && (task >> 40) == 0xffffffULL) ?
+                            kread64(task + off_task_map) : 0;
+                        uint64_t map = (task && (task >> 40) == 0xffffffULL) ?
+                            kutils_decode_kernel_ptr(raw) : 0;
+                        log_user("[TERMINUS] VMDump %s proc=%#llx task=%#llx rawTaskMap=%#llx decoded=%#llx\n",
+                                 maps[m].label, proc, task, raw, map);
+                        if (!map || (map >> 40) != 0xffffffULL) continue;
+                        for (int i = 0; i < 0x80; i += 8) {
+                            uint64_t v = kread64(map + (uint64_t)i);
+                            log_user("[TERMINUS] VMDump %s+%#03x = %#018llx\n",
+                                     maps[m].label, i, v);
+                        }
+                        // The map header is at +0: +0/+8 are the two link
+                        // pointers, +0x10/+0x18 min/max. Dump both link
+                        // targets. They are live vm_map_entry objects in the
+                        // kernel heap; is_kaddr_valid keeps a bogus value
+                        // (e.g. the old min/max confusion) from being read.
+                        uint64_t cands[2] = { kread64(map), kread64(map + 8) };
+                        for (int j = 0; j < 2; j++) {
+                            uint64_t cand = cands[j];
+                            if (!cand || cand == map || !is_kaddr_valid(cand)) continue;
+                            log_user("[TERMINUS] VMDump %s entry%d=%#llx\n",
+                                     maps[m].label, j, cand);
+                            for (int i = 0; i < 0x40; i += 8) {
+                                uint64_t v = kread64(cand + (uint64_t)i);
+                                log_user("[TERMINUS] VMDump %s entry%d+%#02x = %#018llx\n",
+                                         maps[m].label, j, i, v);
+                            }
+                        }
+                        // Follow the singly-linked list. The live first entry
+                        // has its next pointer at +0x08; the last entry's next
+                        // is NULL, while the header +0/+8 cache first/last.
+                        uint64_t walk = kread64(map);
+                        uint64_t objectDumped = 0;
+                        for (int n = 0; n < 12 && walk && walk != map &&
+                             is_kaddr_valid(walk); n++) {
+                            uint64_t next  = kread64(walk + 0x08);
+                            uint64_t start = kread64(walk + 0x10);
+                            uint64_t end   = kread64(walk + 0x18);
+                            uint64_t obj   = kread64(walk + 0x28);
+                            uint64_t offw  = kread64(walk + 0x30);
+                            uint64_t flg   = kread64(walk + 0x38);
+                            log_user("[TERMINUS] VMWalk %s[%d] entry=%#llx start=%#llx end=%#llx next=%#llx obj=%#llx off=%#llx flg=%#llx\n",
+                                     maps[m].label, n, walk, start, end, next, obj, offw, flg);
+                            if (!objectDumped && (obj & 3) == 0 && (obj & ~3ULL) &&
+                                is_kaddr_valid(obj & ~3ULL)) {
+                                uint64_t op = obj & ~3ULL;
+                                objectDumped = 1;
+                                log_user("[TERMINUS] VMObject %s entry=%#llx obj=%#llx\n",
+                                         maps[m].label, walk, op);
+                                for (int i = 0; i < 0x80; i += 8) {
+                                    uint64_t v = kread64(op + (uint64_t)i);
+                                    log_user("[TERMINUS] VMObject %s+%#03x = %#018llx\n",
+                                             maps[m].label, i, v);
+                                }
+                            }
+                            if (!next || next == walk || !is_kaddr_valid(next)) break;
+                            walk = next;
+                        }
+                    }
+                    // Named-entry / vm_map_copy layout probe. Creates a local
+                    // memory entry and reads the resulting kernel objects; it
+                    // never writes a kernel object or dereferences a guess.
+                    {
+                        mach_vm_address_t localProbe = 0;
+                        kern_return_t kr = mach_vm_allocate(mach_task_self_, &localProbe,
+                                                            PAGE_SIZE, VM_FLAGS_ANYWHERE);
+                        if (kr != KERN_SUCCESS) {
+                            log_user("[TERMINUS] VMNamed allocate failed kr=%d\n", kr);
+                        } else {
+                            mach_port_t memObj = MACH_PORT_NULL;
+                            memory_object_size_t probeSize = PAGE_SIZE;
+                            kr = mach_make_memory_entry_64(mach_task_self_, &probeSize,
+                                (memory_object_offset_t)localProbe,
+                                VM_PROT_READ | VM_PROT_WRITE, &memObj, MACH_PORT_NULL);
+                            if (kr != KERN_SUCCESS) {
+                                log_user("[TERMINUS] VMNamed make_entry failed kr=%d\n", kr);
+                            } else {
+                                uint64_t namedEntry = task_get_ipc_port_kobject(task_self(), memObj);
+                                log_user("[TERMINUS] VMNamed entry=%#llx\n", namedEntry);
+                                if (namedEntry && (namedEntry >> 40) == 0xffffffULL) {
+                                    for (int i = 0; i < 0x40; i += 8) {
+                                        uint64_t v = kread64(namedEntry + (uint64_t)i);
+                                        log_user("[TERMINUS] VMNamed+%#02x = %#018llx\n", i, v);
+                                    }
+                                    uint64_t rawBacking = kread64(namedEntry + 0x10);
+                                    uint64_t backing = kutils_decode_kernel_ptr(rawBacking);
+                                    if (!is_kheap_candidate(backing) &&
+                                        is_kheap_candidate(rawBacking)) backing = rawBacking;
+                                    log_user("[TERMINUS] VMNamed rawBacking=%#llx backing=%#llx\n",
+                                             rawBacking, backing);
+                                    if (is_kheap_candidate(backing)) {
+                                        for (int i = 0; i < 0x60; i += 8) {
+                                            uint64_t v = kread64(backing + (uint64_t)i);
+                                            log_user("[TERMINUS] VMCopy+%#02x = %#018llx\n", i, v);
+                                        }
+                                        // The live vm_map_copy begins with the
+                                        // vm_map_header: +0x00 first entry,
+                                        // +0x08 last entry. The old
+                                        // off_vm_named_entry_size=0x20 is actually
+                                        // the named entry's size field, not a
+                                        // copy-entry pointer.
+                                        uint64_t cands[2] = {
+                                            kread64(backing + 0x00),
+                                            kread64(backing + 0x08),
+                                        };
+                                        for (int j = 0; j < 2; j++) {
+                                            if (!is_kheap_candidate(cands[j])) continue;
+                                            log_user("[TERMINUS] VMCopy entry%d=%#llx\n", j, cands[j]);
+                                            for (int i = 0; i < 0x40; i += 8) {
+                                                uint64_t v = kread64(cands[j] + (uint64_t)i);
+                                                log_user("[TERMINUS] VMCopy entry%d+%#02x = %#018llx\n",
+                                                         j, i, v);
+                                            }
+                                            if (j == 0) {
+                                                uint64_t objWord = kread64(cands[j] + 0x28);
+                                                uint64_t obj = objWord & ~3ULL;
+                                                if ((objWord & 3) == 0 && is_kheap_candidate(obj)) {
+                                                    log_user("[TERMINUS] VMCopy object=%#llx\n", obj);
+                                                    for (int i = 0; i < 0x40; i += 8) {
+                                                        uint64_t v = kread64(obj + (uint64_t)i);
+                                                        log_user("[TERMINUS] VMCopy object+%#02x = %#018llx\n", i, v);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                mach_port_deallocate(mach_task_self_, memObj);
+                            }
+                            mach_vm_deallocate(mach_task_self_, localProbe, PAGE_SIZE);
+                        }
+                    }
+                    runSucceeded = passed;
+                    runCompletionMessage = @"Terminus VM dump complete.";
+                    return;
+                }
+                if (passed && [d boolForKey:@"TerminusDuoObjCTest"]) {
+                    if (TerminusDuoRemoteCallSupported()) {
+                        log_user("[TERMINUS] Duo r_* layer test: starting\n");
+                        NSString *objcError = nil;
+                        BOOL objcStart = TerminusDuoGeneralSessionStart(&objcError);
+                        BOOL objcPassed = NO;
+                        if (objcStart) {
+                            uint64_t cls = r_class("SBIconController");
+                            uint64_t ctrl = cls ? r_msg2(cls, "sharedInstance",
+                                                         0, 0, 0, 0) : 0;
+                            uint64_t mgr = ctrl ? r_msg2(ctrl, "iconManager",
+                                                         0, 0, 0, 0) : 0;
+                            uint64_t mgrMain = ctrl ? r_msg2_main(ctrl, "iconManager",
+                                                                   0, 0, 0, 0) : 0;
+                            objcPassed = (cls && ctrl && mgr && mgrMain);
+                            if (!objcPassed) {
+                                objcError = [NSString stringWithFormat:
+                                    @"r_* target resolution failed class=%#llx ctrl=%#llx mgr=%#llx main=%#llx",
+                                    cls, ctrl, mgr, mgrMain];
+                            }
+                            TerminusDuoGeneralSessionStop();
+                        }
+                        if (objcPassed) {
+                            log_user("[TERMINUS] Duo r_* layer test PASS\n");
+                        } else {
+                            log_user("[TERMINUS] Duo r_* layer test FAIL: %s\n",
+                                     objcError.UTF8String ?: "unknown");
+                        }
+                        runSucceeded = passed && objcPassed;
+                        runCompletionMessage = objcPassed ?
+                            @"Terminus Duo r_* layer test complete." :
+                            @"Terminus Duo r_* layer test failed.";
+                        return;
+                    }
+                    log_user("[TERMINUS] Duo r_* layer test requires Duo support\n");
+                    runSucceeded = NO;
+                    runCompletionMessage = @"Duo r_* layer test requires Duo support.";
+                    return;
+                }
+                if (passed && [d boolForKey:@"TerminusDuoGeneralSelfTest"]) {
+                    if (TerminusDuoRemoteCallSupported()) {
+                        log_user("[TERMINUS] Duo general session self-test: starting\n");
+                        NSString *generalError = nil;
+                        BOOL generalPassed = TerminusDuoGeneralSelfTest(&generalError);
+                        if (generalPassed) {
+                            log_user("[TERMINUS] Duo general session self-test PASS\n");
+                        } else {
+                            log_user("[TERMINUS] Duo general session self-test FAIL: %s\n",
+                                     generalError.UTF8String ?: "unknown");
+                        }
+                        runSucceeded = passed && generalPassed;
+                        runCompletionMessage = generalPassed ?
+                            @"Terminus Duo general session self-test complete." :
+                            @"Terminus Duo general session self-test failed.";
+                        return;
+                    }
+                    log_user("[TERMINUS] Duo general self-test requires Duo support\n");
+                    runSucceeded = NO;
+                    runCompletionMessage = @"Duo general self-test requires Duo support.";
+                    return;
+                }
+                if (passed && [d boolForKey:@"TerminusMemoryProbe"]) {
+                    if (TerminusDuoRemoteCallSupported()) {
+                        log_user("[TERMINUS] Duo memory probe: starting\n");
+                        NSString *memoryError = nil;
+                        BOOL memoryPassed = TerminusDuoMemoryProbe(&memoryError);
+                        if (memoryPassed) {
+                            log_user("[TERMINUS] Duo memory probe PASS\n");
+                        } else {
+                            log_user("[TERMINUS] Duo memory probe FAIL: %s\n",
+                                     memoryError.UTF8String ?: "unknown");
+                        }
+                        runSucceeded = passed && memoryPassed;
+                        runCompletionMessage = memoryPassed ?
+                            @"Terminus Duo memory probe complete." :
+                            @"Terminus Duo memory probe failed.";
+                        return;
+                    }
+                    log_user("[TERMINUS] Memory probe requires Duo support\n");
+                    runSucceeded = NO;
+                    runCompletionMessage = @"Memory probe requires Duo support.";
+                    return;
+                }
+                if (passed && [d boolForKey:@"TerminusFiveIconDemo"]) {
+                    if (TerminusDuoRemoteCallSupported()) {
+                        log_user("[TERMINUS] Duo five-icon RemoteCall demo: starting\n");
+                        NSString *fiveIconError = nil;
+                        BOOL fiveIconPassed = TerminusDuoFiveIconDemo(&fiveIconError);
+                        if (fiveIconPassed) {
+                            log_user("[TERMINUS] Duo five-icon RemoteCall demo PASS\n");
+                        } else {
+                            log_user("[TERMINUS] Duo five-icon RemoteCall demo FAIL: %s\n",
+                                     fiveIconError.UTF8String ?: "unknown");
+                        }
+                        runSucceeded = passed && fiveIconPassed;
+                        runCompletionMessage = fiveIconPassed ?
+                            @"Terminus Duo five-icon RemoteCall demo complete." :
+                            @"Terminus Duo five-icon RemoteCall demo failed.";
+                        return;
+                    }
+                    log_user("[TERMINUS] Five-icon RemoteCall demo requires Duo support\n");
+                    runSucceeded = NO;
+                    runCompletionMessage = @"Five-icon RemoteCall demo requires Duo support.";
+                    return;
+                }
                 if (passed && [d boolForKey:@"TerminusRemoteCallSelfTest"]) {
+                    if (TerminusDuoRemoteCallSupported()) {
+                        log_user("[TERMINUS] Duo RemoteCall self-test: starting\n");
+                        pid_t remotePid = 0;
+                        NSString *duoError = nil;
+                        BOOL duoPassed = TerminusDuoRemoteCallSelfTest(&remotePid, &duoError);
+                        if (duoPassed) {
+                            log_user("[TERMINUS] Duo RemoteCall self-test PASS getpid=%d\n", (int)remotePid);
+                        } else {
+                            log_user("[TERMINUS] Duo RemoteCall self-test FAIL: %s\n",
+                                     duoError.UTF8String ?: "unknown");
+                        }
+                        runSucceeded = passed && duoPassed;
+                        runCompletionMessage = duoPassed ?
+                            @"Terminus Duo RemoteCall self-test complete." :
+                            @"Terminus Duo RemoteCall self-test failed.";
+                        return;
+                    }
                     remote_call_set_verbose(true);
                     log_user("[TERMINUS] RemoteCall self-test: resolving SpringBoard proc\n");
                     uint64_t sbProc = proc_find_by_name("SpringBoard");
                     uint32_t sbPid = sbProc ? kread32(sbProc + off_proc_p_pid) : 0;
                     log_user("[TERMINUS] RemoteCall self-test: SpringBoard proc=%#llx pid=%u\n",
                              sbProc, sbPid);
-                    remote_call_set_next_init_target_threads("SpringBoard", 3);
+                    // Terminus H12 writes are ANE model loads: arming one
+                    // candidate already costs tens of seconds. Use one
+                    // candidate for this self-test so the first-trap path can
+                    // complete inside the Terminus watchdog.
+                    remote_call_set_next_init_target_threads("SpringBoard", 1);
                     int rc = init_remote_call("SpringBoard", false);
                     uint64_t remotePid = 0;
                     if (rc == 0) {
@@ -10201,20 +10526,20 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
 
                     if (undoDarkTweaks) {
-                        settings_progress(&step, total, "Turning off DarkSword tweaks");
+                        settings_progress(&step, total, "Turning off SpringBoard Tweaks");
                         if (!settings_undo_disabled_dark_tweaks_locked(d, scopedKeys)) {
-                            [runWarnings addObject:@"turning off DarkSword tweaks"];
+                            [runWarnings addObject:@"turning off SpringBoard Tweaks"];
                         }
                     }
 
 
                     if (runDarkTweaks) {
-                        settings_progress(&step, total, "Applying DarkSword tweaks");
+                        settings_progress(&step, total, "Applying SpringBoard Tweaks");
                         NSSet<NSString *> *darkOnlyKeys = springBoardPendingOnly ? settings_run_only_keys() : nil;
                         SettingsDarkTweaksResult result = settings_apply_dark_tweaks_from_defaults_locked(d, darkOnlyKeys);
                         bool ok = settings_dark_tweaks_result_all_ok(result);
                         settings_mark_dark_tweak_results(d, result, darkOnlyKeys);
-                        printf("[SETTINGS] DarkSword memory patch results appLib=%d flyIn=%d wake=%d backlight=%d dblTap=%d drag=%d categoryOK=%d\n",
+                        printf("[SETTINGS] SpringBoard tweak results appLib=%d flyIn=%d wake=%d backlight=%d dblTap=%d drag=%d categoryOK=%d\n",
                                [d boolForKey:kSettingsDSDisableAppLibrary] ? result.disableAppLibrary : -1,
                                [d boolForKey:kSettingsDSDisableIconFlyIn] ? result.disableIconFlyIn : -1,
                                [d boolForKey:kSettingsDSZeroWakeAnimation] ? result.zeroWakeAnimation : -1,
@@ -10222,10 +10547,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                                [d boolForKey:kSettingsDSDoubleTapToLock] ? result.doubleTapToLock : -1,
                                [d boolForKey:kSettingsDSDragCoefficientEnabled] ? result.dragCoefficient : -1,
                                ok);
-                        log_user("%s DarkSword tweaks %s. Continuing with remaining changes…\n",
+                        log_user("%s SpringBoard Tweaks %s. Continuing with remaining changes…\n",
                                  ok ? "[OK]" : "[WARN]",
                                  ok ? "applied" : "may need a refresh");
-                        if (!ok) [runWarnings addObject:@"DarkSword tweaks"];
+                        if (!ok) [runWarnings addObject:@"SpringBoard Tweaks"];
                     }
 
                     if (runThemer) {
@@ -15832,16 +16157,19 @@ UIViewController *settings_make_daemons_viewer(void)
                 (long)kSBCDefaultFirstPageIcons, (long)kSBCDefaultOtherPageIcons];
     }
     if (s == SectionDarkSwordTweaks) {
-        return @"Imported from DarkSword-Tweaks. These are SpringBoard memory patches: one you turn off stays active until the next respring.";
+        return @"SpringBoard Tweaks (originally from the DarkSword-Tweaks set). These are SpringBoard memory patches: one you turn off stays active until the next respring.";
     }
     if (s == SectionDragCoefficient) {
-        return @"Overrides _UIAnimationDragCoefficient in SpringBoard. Type the raw coefficient: 1.00 = stock, 0.50 = 2× faster, 0.25 = 4× faster, minimum 0.01. Imported from kolbicz/DarkSword-Tweaks.";
+        return @"Overrides _UIAnimationDragCoefficient in SpringBoard. Type the raw coefficient: 1.00 = stock, 0.50 = 2× faster, 0.25 = 4× faster, minimum 0.01. Originally from kolbicz/DarkSword-Tweaks.";
     }
     if (s == SectionLockScreenDuration) {
         return @"Extends the lock screen's own dim-then-sleep timer (separate from Settings > Auto-Lock) so you get more time to read notifications. Type the exact seconds, then tap Apply — it writes the SpringBoard preference SBMinimumLockscreenIdleTime (a global floor) and offers a respring to apply it. Like OTA Updates it is a manual action; the value persists across respring and reboot. Tap Remove to restore stock. Run the chain at least once first so kernel access is active.";
     }
     if (s == SectionLayoutExtras) {
         NSInteger major = [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion;
+        if (major >= 27) {
+            return @"Adds extra padding and per-icon scaling on top of the stock home/dock layout. Icons keep their proportions; padding moves them closer together, so with a lot of padding also lower the icon scale. Hit Run to apply; values aren't persisted across respring.";
+        }
         if (major >= 26) {
             return [NSString stringWithFormat:
                 @"Adds extra padding and per-icon scaling on top of the stock home/dock layout.\n\n"

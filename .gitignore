@@ -91,3 +91,6 @@ tools/
 docs/
 # Persistent live logs (contain kernel addresses; keep local)
 logs/
+
+## Session build & extracted-firmware output (never commit)
+/.work/

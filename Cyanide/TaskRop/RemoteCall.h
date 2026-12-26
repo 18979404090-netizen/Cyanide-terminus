@@ -131,6 +131,9 @@ int remote_call_current_pid(void);
 // pid to key caches of remote pointers.
 uint64_t remote_call_current_process_generation(void);
 bool remote_call_uses_vphone_bridge(void);
+void remote_call_set_duo_session(pid_t pid);
+void remote_call_clear_duo_session(void);
+bool remote_call_duo_session_active(void);
 int remote_call_set_stable_timeout_floor_ms(int timeoutMS);
 RemoteCallInitFailure remote_call_last_init_failure(void);
 uint32_t remote_call_last_init_failure_pid(void);

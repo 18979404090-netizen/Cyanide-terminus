@@ -731,20 +731,53 @@ bool darksword_tweak_disable_icon_fly_in_in_session(void)
     printf("[DST:FLYIN] disabling icon fly-in animation\n");
 
     uint64_t cls = r_class("SBCoverSheetPresentationManager");
-    uint64_t mgr = r_is_objc_ptr(cls) ? r_msg2(cls, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t mgr = 0;
+    // iOS 27 no longer implements +sharedInstance on this class; the manager
+    // is per window scene and the stock binary exposes these two accessors.
+    // Sending the old selector throws an uncaught NSInvalidArgumentException
+    // on the target thread and aborts SpringBoard, so guard every send.
+    if (r_responds(cls, "sharedInstanceForMainDisplayIfExists")) {
+        mgr = r_msg2(cls, "sharedInstanceForMainDisplayIfExists", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(mgr) && r_responds(cls, "sharedInstanceForMainDisplay")) {
+        mgr = r_msg2(cls, "sharedInstanceForMainDisplay", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(mgr) && r_responds(cls, "sharedInstance")) {
+        mgr = r_msg2(cls, "sharedInstance", 0, 0, 0, 0);
+    }
     if (!r_is_objc_ptr(mgr)) {
         printf("[DST:FLYIN] presentation manager missing\n");
         return false;
     }
 
-    uint64_t mgrCls = ds_object_class(mgr);
-    bool ok = true;
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInTension", 1.0e6);
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInFriction", 1.0e6);
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveResponseMin", 0.0001);
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveResponseMax", 0.0001);
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveDampingRatioMin", 1.0);
-    ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveDampingRatioMax", 1.0);
+    bool ok = false;
+    // Stock iOS 27 has a dedicated setter; use it instead of relying on the
+    // private animation ivars that are the iOS 17 approach.
+    if (r_responds(mgr, "disableIconFlyInAnimation:")) {
+        r_msg2(mgr, "disableIconFlyInAnimation:", 1, 0, 0, 0);
+        ok = true;
+        printf("[DST:FLYIN] via disableIconFlyInAnimation:\n");
+    }
+    if (!ok) {
+        uint64_t mgrCls = ds_object_class(mgr);
+        ok = true;
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInTension", 1.0e6);
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInFriction", 1.0e6);
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveResponseMin", 0.0001);
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveResponseMax", 0.0001);
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveDampingRatioMin", 1.0);
+        ok &= ds_poke_double_ivar(mgr, mgrCls, "_iconFlyInInteractiveDampingRatioMax", 1.0);
+        printf("[DST:FLYIN] via ivar pokes\n");
+    }
+    // iOS 27 has a dedicated cover-sheet icon fly-in animator. The manager's
+    // flag alone does not suppress the animator on 27.0.1, so make its
+    // prepare method a no-op as well; this is what actually stops the home
+    // screen icons from flying in when the cover sheet is dismissed.
+    if (ds_force_method_zero("SBCoverSheetIconFlyInAnimator",
+                             "prepareWithVelocity:forFlyIn:")) {
+        ok = true;
+        printf("[DST:FLYIN] SBCoverSheetIconFlyInAnimator prepare disabled\n");
+    }
     printf("[DST:FLYIN] result=%d\n", ok);
     return ok;
 }
@@ -836,13 +869,39 @@ bool darksword_tweak_hide_new_app_dots_in_session(void)
     return cleared && newly && updated;
 }
 
+// iOS 27 removed +sharedInstance from SBScreenWakeAnimationController; it is
+// created per window scene (initWithWindowScene:). SBLockScreenManager exposes
+// the main one via -screenWakeAnimationController. Guard both paths so a
+// missing selector cannot abort SpringBoard on the target thread.
+static uint64_t ds_wake_animation_controller(void)
+{
+    uint64_t cls = r_class("SBScreenWakeAnimationController");
+    if (r_responds(cls, "sharedInstance")) {
+        uint64_t ctrl = r_msg2(cls, "sharedInstance", 0, 0, 0, 0);
+        if (r_is_objc_ptr(ctrl)) return ctrl;
+    }
+
+    uint64_t lsmCls = r_class("SBLockScreenManager");
+    uint64_t lsm = 0;
+    if (r_responds(lsmCls, "sharedInstance")) {
+        lsm = r_msg2(lsmCls, "sharedInstance", 0, 0, 0, 0);
+    }
+    if (!r_is_objc_ptr(lsm) && r_responds(lsmCls, "sharedInstanceIfExists")) {
+        lsm = r_msg2(lsmCls, "sharedInstanceIfExists", 0, 0, 0, 0);
+    }
+    if (r_is_objc_ptr(lsm) && r_responds(lsm, "screenWakeAnimationController")) {
+        uint64_t ctrl = r_msg2(lsm, "screenWakeAnimationController", 0, 0, 0, 0);
+        if (r_is_objc_ptr(ctrl)) return ctrl;
+    }
+    return 0;
+}
+
 bool darksword_tweak_zero_backlight_fade_in_session(void)
 {
     darksword_journal_begin(DSTweakBacklightFade);
     printf("[DST:BLF] zeroing backlight fade durations\n");
 
-    uint64_t cls = r_class("SBScreenWakeAnimationController");
-    uint64_t ctrl = r_is_objc_ptr(cls) ? r_msg2(cls, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t ctrl = ds_wake_animation_controller();
     uint64_t selFetch = r_sel("_animationSettingsForBacklightChangeSource:isWake:");
     if (!r_is_objc_ptr(ctrl) || !selFetch) {
         printf("[DST:BLF] wake animation controller missing\n");
@@ -901,8 +960,7 @@ bool darksword_tweak_zero_wake_animation_in_session(void)
     darksword_journal_begin(DSTweakWakeAnimation);
     printf("[DST:WAKE] zeroing wake animation\n");
 
-    uint64_t cls = r_class("SBScreenWakeAnimationController");
-    uint64_t ctrl = r_is_objc_ptr(cls) ? r_msg2(cls, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t ctrl = ds_wake_animation_controller();
     uint64_t selFetch = r_sel("_animationSettingsForBacklightChangeSource:isWake:");
     if (!r_is_objc_ptr(ctrl) || !selFetch) {
         printf("[DST:WAKE] wake animation controller missing\n");

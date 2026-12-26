@@ -820,6 +820,92 @@ static DSLayout26Transform ds_layout26_transform_for_edges(double width,
     return result;
 }
 
+// iOS 27: SBIconListView has live setters for both things the sliders ask for,
+// so no page transform is needed. The transform below squashes the icons
+// whenever the horizontal and vertical padding ratios differ (checked against
+// SpringBoardHome in 27.0.1, 24A446):
+//   setAdditionalLayoutInsets:  added to the stock insets; the grid is laid
+//                               out again inside what is left.
+//   setIconContentScale:        one factor for both axes, and the icon spacing
+//                               is recomputed for the scaled size.
+// Neither touches the icon image caches.
+//
+// A list view turns scaling on for its icon views only when its layout metrics
+// answer YES to -adjustedIconContentScaleToFit, i.e. when SpringBoard shrank
+// the grid itself. Otherwise the spacing would change and the icons would stay
+// full size. Only the two SBIconListView layout paths read that flag, so force
+// it to YES; this also covers icon views created or recycled later. It stays
+// in place until a respring: at scale 1.0 it has no visible effect.
+static bool ds_layout27_force_icon_scaling(void)
+{
+    uint64_t cls      = r_class("SBIconListViewLayoutMetrics");
+    uint64_t sel      = r_sel("adjustedIconContentScaleToFit");
+    uint64_t proxy    = r_class("NSProxy");
+    uint64_t object   = r_class("NSObject");
+    uint64_t selProxy = r_sel("isProxy");   // NSProxy answers YES, NSObject NO
+    if (!r_is_objc_ptr(cls) || !sel || !r_is_objc_ptr(proxy) ||
+        !r_is_objc_ptr(object) || !selProxy) {
+        printf("[LAYOUT27] icon scaling hook: class/selector unavailable\n");
+        return false;
+    }
+    uint64_t method   = r_dlsym_call(R_TIMEOUT, "class_getInstanceMethod", cls, sel, 0, 0, 0, 0, 0, 0);
+    uint64_t yesM     = r_dlsym_call(R_TIMEOUT, "class_getInstanceMethod", proxy, selProxy, 0, 0, 0, 0, 0, 0);
+    uint64_t noM      = r_dlsym_call(R_TIMEOUT, "class_getInstanceMethod", object, selProxy, 0, 0, 0, 0, 0, 0);
+    uint64_t yesIMP   = yesM ? r_dlsym_call(R_TIMEOUT, "method_getImplementation", yesM, 0, 0, 0, 0, 0, 0, 0) : 0;
+    uint64_t noIMP    = noM ? r_dlsym_call(R_TIMEOUT, "method_getImplementation", noM, 0, 0, 0, 0, 0, 0, 0) : 0;
+    if (!method || !yesIMP || yesIMP == noIMP) {
+        printf("[LAYOUT27] icon scaling hook unavailable (method=0x%llx yesIMP=0x%llx)\n", method, yesIMP);
+        return false;
+    }
+    // Never rewrite a live method table that already holds our IMP.
+    if (r_dlsym_call(R_TIMEOUT, "method_getImplementation", method, 0, 0, 0, 0, 0, 0, 0) == yesIMP) return true;
+    uint64_t oldIMP = r_dlsym_call(R_TIMEOUT, "method_setImplementation", method, yesIMP, 0, 0, 0, 0, 0, 0);
+    printf("[LAYOUT27] icon scaling hook installed oldIMP=0x%llx\n", oldIMP);
+    return oldIMP != 0;
+}
+
+static bool ds_layout27_apply_list_view(uint64_t lv, const char *what,
+                                        const RC_UIEdgeInsets *extra, double iconScale)
+{
+    if (!r_responds(lv, "setAdditionalLayoutInsets:") ||
+        !r_responds(lv, "setIconContentScale:") ||
+        !r_responds(lv, "layoutIconsNow")) {
+        printf("[LAYOUT27]   %s: list view setters missing; left unchanged\n", what);
+        return false;
+    }
+    // Drop a transform left by an earlier build in this SpringBoard session.
+    double identity[6] = { 1.0, 0.0, 0.0, 1.0, 0.0, 0.0 };
+    r_msg2_main_raw(lv, "setTransform:", identity, sizeof(identity), NULL, 0, NULL, 0, NULL, 0);
+    bool ok = r_last_main_ok();
+    r_msg2_main_raw(lv, "setAdditionalLayoutInsets:", extra, sizeof(*extra), NULL, 0, NULL, 0, NULL, 0);
+    ok = r_last_main_ok() && ok;
+    r_msg2_main_raw(lv, "setIconContentScale:", &iconScale, sizeof(iconScale), NULL, 0, NULL, 0, NULL, 0);
+    ok = r_last_main_ok() && ok;
+    r_msg2_main(lv, "layoutIconsNow", 0, 0, 0, 0);
+    ok = r_last_main_ok() && ok;
+
+    RC_UIEdgeInsets gotInsets = {0};
+    double gotScale = 0.0;
+    double spacing[2] = { 0.0, 0.0 };
+    ok = r_msg2_main_struct_ret(lv, "additionalLayoutInsets", &gotInsets, sizeof(gotInsets),
+                                NULL, 0, NULL, 0, NULL, 0, NULL, 0) && ok;
+    ok = r_msg2_main_struct_ret(lv, "iconContentScale", &gotScale, sizeof(gotScale),
+                                NULL, 0, NULL, 0, NULL, 0, NULL, 0) && ok;
+    ok = ok && fabs(gotScale - iconScale) < 0.001 &&
+         fabs(gotInsets.top - extra->top) < 0.01 && fabs(gotInsets.left - extra->left) < 0.01 &&
+         fabs(gotInsets.bottom - extra->bottom) < 0.01 && fabs(gotInsets.right - extra->right) < 0.01;
+    bool haveSpacing = r_responds(lv, "effectiveIconSpacing") &&
+        r_msg2_main_struct_ret(lv, "effectiveIconSpacing", spacing, sizeof(spacing),
+                               NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+    printf("[LAYOUT27]   %s insets=T%.1f/L%.1f/B%.1f/R%.1f iconScale=%.3f spacing=%.1fx%.1f%s%s\n",
+           what, gotInsets.top, gotInsets.left, gotInsets.bottom, gotInsets.right, gotScale,
+           spacing[0], spacing[1],
+           haveSpacing && (spacing[0] < 0.0 || spacing[1] < 0.0)
+               ? " (icons overlap: lower the padding or the icon scale)" : "",
+           ok ? "" : " (NOT verified)");
+    return ok;
+}
+
 static bool darksword_layout_apply_in_session_ios26(double exL, double exR, double exT, double exB,
                                                     double dockExL, double dockExR,
                                                     double homeScale, double dockScale)
@@ -850,6 +936,9 @@ static bool darksword_layout_apply_in_session_ios26(double exL, double exR, doub
     if (nlv == 0) return false;
 
     bool anyOk = false;
+    bool ios27 = ds_layout_ios_major() >= 27;
+    bool allOk27 = true;
+    if (ios27 && (homeScale != 1.0 || dockScale != 1.0)) allOk27 = ds_layout27_force_icon_scaling();
 
     // Establish the "canonical" home page size — the most common (w,h) among
     // the collected SBIconListViews. Everything that matches this size is
@@ -912,6 +1001,17 @@ static bool darksword_layout_apply_in_session_ios26(double exL, double exR, doub
                 printf("[LAYOUT26]   skip non-page list view {%.1fx%.1f}\n", w, h);
                 continue;
             }
+        }
+
+        if (ios27) {
+            RC_UIEdgeInsets extra = isDock
+                ? (RC_UIEdgeInsets){ .top = 0.0, .left = dockExL, .bottom = 0.0, .right = dockExR }
+                : (RC_UIEdgeInsets){ .top = exT, .left = exL, .bottom = exB, .right = exR };
+            bool ok = ds_layout27_apply_list_view(lv, isDock ? "dock" : "home", &extra,
+                                                  isDock ? dockScale : homeScale);
+            anyOk |= ok;
+            allOk27 &= ok;
+            continue;
         }
 
         // ---- Page-internal grid scale (visible "spacing" + "scale") ----
@@ -997,7 +1097,7 @@ static bool darksword_layout_apply_in_session_ios26(double exL, double exR, doub
             }
         }
     }
-    return anyOk;
+    return ios27 ? (anyOk && allOk27) : anyOk;
 }
 
 bool darksword_layout_apply_in_session(double exL, double exR, double exT, double exB,
