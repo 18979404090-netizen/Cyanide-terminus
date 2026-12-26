@@ -27,6 +27,8 @@ activity, omit it.
 
 ## Pending
 
+- Added iPhone 17 Pro on iOS 27.0.1 (untested), using the same setup as the 17 Pro Max. Device profile by hypercleric.
+
 ## Released
 
 ### v1.42.0 - 2026-12-14
