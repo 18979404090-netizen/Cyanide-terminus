@@ -822,18 +822,23 @@ static const KRWTargetProfile kProfiles[] = {
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
     },
-    // iPad Air 5 (M1, T8103) on 24A446. OffsetFinder2-generated candidate;
-    // subtype-4 read_s4/zero_s4 carriers are hardware-untested.
+    // iPad Air 5 (M1, T8103) on 24A446. Addresses from OffsetFinder2. The ANE
+    // driver's planar helper, its caller and consumer match iPhone18,2/24A446
+    // instruction for instruction, so it takes the same H18 carriers (two-map
+    // zero, composed writes) retargeted to subtype 4, as A15 and A16 do on this
+    // build. The first candidate paired this driver layout with a one-map zero
+    // and the direct exact write; its bulk session then read back 0.
+    // Not yet proven on hardware.
 {
         .identifier = "ipad13,17-24A446",
         .machine = "iPad13,17",
         .build = "24A446",
         .capabilities = KRWCapabilityBootKCRead | KRWCapabilityBootKCWrite |
             KRWCapabilityUnalignedBufferIO | KRWCapabilityExactRelayRestore |
+            KRWCapabilityTransientZeroWrite |
             KRWCapabilityArbitraryMappedRead | KRWCapabilityArbitraryMappedWrite |
             KRWCapabilityCrossQwordIO | KRWCapabilityCrossPageIO |
-            KRWCapabilityNeighborPreserving | KRWCapabilityNoTargetZero |
-            KRWCapabilityPersistentLifecycle,
+            KRWCapabilityNeighborPreserving | KRWCapabilityPersistentLifecycle,
         .staticKernelBase = 0xfffffe000700c000ULL,
         .imageSize = 0x4708000ULL,
         .traceRingBase = 0xfffffe000b6ceb40ULL,
@@ -857,9 +862,9 @@ static const KRWTargetProfile kProfiles[] = {
         .readSinkLowPlane = 237,
         .readSinkHighPlane = 238,
         .hwxCPUSubtype = 4,
-        .readTemplate = "read_s4_template",
+        .readTemplate = "read_template",
         .readTemplateSize = 65536,
-        .readTemplateSHA256 = "33c2fa3e3ec07e7edb7c69f44db9980f0ce341d915b0d82d60f5d037522973a0",
+        .readTemplateSHA256 = "40105d616b233d7cc629b5ab58f213d419ae00c2840d3d5771ce337b08cb1e24",
         .writeTemplate = "write_max_template",
         .writeTemplateSize = 81920,
         .writeTemplateSHA256 = "e42142a4703dc6f575eda8ce3b3044a77a4b35b51b22a731455c3585d188e280",
@@ -869,10 +874,10 @@ static const KRWTargetProfile kProfiles[] = {
         .exactWriteTemplate = "write_exact6_template",
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 = "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
-        .zeroTemplate = "zero_s4_template",
-        .zeroTemplateSize = 65536,
-        .zeroTemplateSHA256 = "c0f15b6d7b2f9175f957a2d7ab2ced50554275a370e3fcf00c1390d3a6076b29",
-        .zeroMapCount = 1,
+        .zeroTemplate = "zero_h18_template",
+        .zeroTemplateSize = 81920,
+        .zeroTemplateSHA256 = "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
+        .zeroMapCount = 2,
     },
     {
         // iPhone 14 Pro Max (d74ap), A16 (H15G, ANE subtype 6), iOS 27.2

@@ -18,6 +18,8 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone18,1", "24B156", "27.2.1", NEW, None), ("iPhone17,3", "24A446", "27.0.1", NEW, None)]
 KEYS = dict(t_tro="off_thread_t_tro", ctid="off_thread_ctid", ast="off_thread_ast", threads="off_thread_task_threads_next",
             code="off_thread_mach_exc_info_code", guard="off_task_task_exc_guard", cpu="off_thread_machine_cpu_data", name="off_proc_p_name")
+# The iPad Air 5 is open to the kernel self-test only; that needs its address range.
+IPAD = ("iPad13,17", "24A446", "27.0.1", "0x1B588BB3")
 bad = 0
 with tempfile.TemporaryDirectory() as tmp:
     src = (KEX / "terminus_backend.m").read_text()
@@ -40,4 +42,9 @@ with tempfile.TemporaryDirectory() as tmp:
             ok, why = not wrong, "own layout" if not wrong else "wrong: " + ", ".join(wrong)
         bad += not ok
         print("ok  " if ok else "FAIL", machine, build, why)
+    for args, want in (([], "blocked"), (["-TerminusSelfTest", "YES"], "VM_MIN_KERNEL_ADDRESS=0xfffffe0000000000")):
+        out = subprocess.run([exe, *IPAD, *args], check=True, capture_output=True, text=True).stdout
+        ok = want in out
+        bad += not ok
+        print("ok  " if ok else "FAIL", "iPad13,17 24A446", "self-test: M-series address range" if args else "normal run: blocked")
 sys.exit(bool(bad))
