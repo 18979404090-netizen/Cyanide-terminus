@@ -364,10 +364,11 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_5;
         /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; tested by its author. */
-        /* iPhone 16 Pro Max (iPhone17,2): identical 24A446 kernelcache, same
-         * offsets; not run on that phone. */
+        /* iPhone 16 Pro Max (iPhone17,2) and iPhone 16 (iPhone17,3): identical
+         * 24A446 kernelcache, same offsets; not run on those phones. */
         } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone17,1") ||
-                    KRWDuoSystemValueEquals("hw.machine", "iPhone17,2")) &&
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone17,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone17,3")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_1;
         /* iPhone Air (iPhone19,4 / 24B91034) — Terminus PR #17 by @TheAndersMadsen; unverified. */
@@ -378,8 +379,11 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone19,3") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446ProMax;
-        /* iPhone 13 Pro (iPhone14,2 / 24A446) — Terminus PR #22 by @WuChen33417; unverified. */
-        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone14,2") &&
+        /* iPhone 13 Pro (iPhone14,2 / 24A446) — Terminus PR #22 by @WuChen33417; unverified.
+         * iPhone 13 Pro Max (iPhone14,3): identical 24A446 kernelcache, same
+         * offsets; not run on that phone. */
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone14,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone14,3")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18Phone14;
         } else {

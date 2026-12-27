@@ -129,6 +129,8 @@ Terminus Offset Probe.
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
 | iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | yes (shares the `iPhone17,1` profile, block and kernelcache) | Cyanide PR #10 | none on this phone; the PR author reports a SpringBoard session and a tweak on `iPhone17,1` |
+| iPhone 16 (`iPhone17,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone17,1` block and kernelcache) | PR #30 | none on this phone |
+| iPhone 13 Pro Max (`iPhone14,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone14,2` block and kernelcache) | PR #18 | none on this phone |
 | iPhone 16 Pro Max (`iPhone17,2`) | 27.2.1 | `24B156` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
 
 Notes:
@@ -151,6 +153,11 @@ Notes:
   of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
   this build used a one-map zero and direct exact writes, which do not fit this
   ANE driver.
+- `iPhone17,3` / 24A446 has the same kernelcache as `iPhone17,1` (sha256
+  `fa07057b…876e5f95`), and its profile matched field for field except for the
+  scratch address. It now uses that phone's scratch, which has been run.
+- `iPhone14,3` / 24A446 has the same kernelcache as `iPhone14,2` (sha256
+  `d99b7719…`) and an identical profile. No allproc address is known for it.
 - `iPhone17,2` / 24B156 (16 Pro Max) came from the external
   `C4rl0sG/Cyanide-terminus-16-pro-max` fork, **not** an upstream Terminus
   PR, and the fork carries no test logs or evidence record — treat it as the

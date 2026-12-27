@@ -2187,10 +2187,10 @@ static const KRWTargetProfile kProfiles[] = {
         .imageSize = 0x4994000ULL,
         .traceRingBase = 0xfffffff00b95ca80ULL,
         .traceRingCounter = 0xfffffff00b974a80ULL,
-        // Final page-aligned 0x3000 bytes of the kernel __KLDDATA segment,
-        // after __bss.  This is the only writable fileset segment tail on this
-        // kernel with at least 0x3000 bytes of unreferenced padding.
-        .scratchBase = 0xfffffff00b701000ULL,
+        // Cyanide: the scratch of the iPhone17,1 row (identical kernelcache),
+        // which has been used on a phone. PR #30 had 0xfffffff00b701000, the
+        // tail of __KLDDATA, which nobody has run.
+        .scratchBase = 0xfffffff00b971a80ULL,
         .scratchSize = 0x3000ULL,
         .textExecBase = 0xfffffff00ab48000ULL,
         .textExecProbeSize = 0x100000ULL,
