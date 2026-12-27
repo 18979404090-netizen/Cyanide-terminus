@@ -90,9 +90,14 @@ uint32_t TerminusResolvedThreadROTaskOffset;
 uint32_t TerminusResolvedTaskSharedSlideOffset;
 
 static BOOL gRCDuoCleanupRequiresReboot;
+static BOOL gRCDuoHelperQuarantined;
 static pid_t gRCDuoCleanupRebootTargetPID;
 static _Atomic pid_t gRCTargetPIDHint;
 static _Thread_local BOOL gRCTargetPIDFromHint;
+
+/* Keep helper-side transport drains below the kernel watchdog's ~91 second
+ * no-checkin panic window so a stalled helper can return and quarantine. */
+static const uint32_t kRCDuoHelperTransportTimeoutMs = 45000;
 static pid_t RCTargetPIDFromArguments(void);
 static BOOL RCTargetPIDWasHinted(void);
 
@@ -4471,7 +4476,7 @@ RCRetiredSignalSavedStateJOPGetpidProbe(krw_log_block_t logger,
         }
         writtenFields = index + 1;
     }
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-state-arm")) goto cleanup;
     RCLog(logger,
         @"RC DUO SIGNAL_STATE PARK_READY pid=%d host_signal=%d window_s=%d pause=0x%016llx trampoline=0x%016llx",
@@ -4590,7 +4595,7 @@ RCRetiredSignalSavedStateJOPGetpidProbe(krw_log_block_t logger,
             parkedState + offsetof(RCDuoSavedState64, jophash),
             callJOPHash, &operationError,
             @"signal-state getpid JOP hash") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-state-call")) goto cleanup;
     RCLog(logger,
         @"RC DUO SIGNAL_STATE CALL_READY pid=%d host_signal=%d window_s=%d thread=0x%016llx state=0x%016llx pc=0x%016llx lr=0x%016llx hash=0x%016llx",
@@ -4651,7 +4656,7 @@ RCRetiredSignalSavedStateJOPGetpidProbe(krw_log_block_t logger,
             parkedState + offsetof(RCDuoSavedState64, jophash),
             originalJOPHash, &operationError,
             @"signal-state restore JOP hash") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-state-release")) goto cleanup;
     RCLog(logger,
         @"RC DUO SIGNAL_STATE RELEASE_READY pid=%d host_signal=%d window_s=%d restored_pc=0x%016llx restored_lr=0x%016llx",
@@ -4995,7 +5000,7 @@ BOOL krw_duo_signal_saved_state_getpid_probe(krw_log_block_t logger,
                                        index])) goto cleanup;
         writtenFields = index + 1;
     }
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-frame-arm")) goto cleanup;
     RCLog(logger,
         @"RC DUO SIGNAL_FRAME PARK_READY pid=%d host_signal=%d window_s=%d pause=0x%016llx trampoline=0x%016llx",
@@ -5212,7 +5217,7 @@ BOOL krw_duo_signal_saved_state_getpid_probe(krw_log_block_t logger,
                                targetAuthenticatedCall,
                                &operationError,
                                @"signal-frame interior trampoline") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-frame-call")) goto cleanup;
     if (storeRepark) {
         RCLog(logger,
@@ -5339,7 +5344,7 @@ BOOL krw_duo_signal_saved_state_getpid_probe(krw_log_block_t logger,
             !RCWriteSavedStateWord(fieldAddress[4], targetTrampoline,
                                    &operationError,
                                    @"signal-frame release trampoline") ||
-            !RCQuiesceTransport(180000, logger, &operationError,
+            !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                                 @"signal-frame-store-release")) {
             goto cleanup;
         }
@@ -5441,7 +5446,7 @@ BOOL krw_duo_signal_saved_state_getpid_probe(krw_log_block_t logger,
     if (!RCWriteSavedStateWord(fieldAddress[4], targetTrampoline,
                                &operationError,
                                @"signal-frame restore release trampoline") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"signal-frame-release")) goto cleanup;
     RCLog(logger,
         @"RC DUO SIGNAL_FRAME RELEASE_READY pid=%d host_signal=%d window_s=%d",
@@ -6584,7 +6589,7 @@ static BOOL RCUpgradeTaskPortToControl(
         return NO;
     }
     if (mutatedOut) *mutatedOut = YES;
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"task-port-type-upgrade")) {
         if (error) *error = operationError;
         return NO;
@@ -6673,7 +6678,7 @@ static BOOL RCDisablePlatformTaskPolicy(
         return NO;
     }
     if (mutatedOut) *mutatedOut = YES;
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"platform-task-policy-bypass")) {
         if (error) *error = operationError;
         return NO;
@@ -6864,7 +6869,7 @@ static BOOL RCPrepareCrossProcessExceptionReply(
         cleared = NO;
     }
     if (!cleared ||
-        !RCQuiesceTransport(180000, logger, error,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, error,
                             [@"state-reply-" stringByAppendingString:phase])) {
         return NO;
     }
@@ -7462,6 +7467,7 @@ cleanup:
                 mach_port_deallocate(mach_task_self(), wakeMach);
             free(wakeContext);
         } else if (wakePthread) {
+            gRCDuoHelperQuarantined = YES;
             RCLog(logger,
                 @"RC DUO CLEANUP wake_owner_quarantined=1 phase=%d reboot_required=1",
                 wakePhase);
@@ -7549,7 +7555,7 @@ BOOL krw_duo_owned_helper_probe(RCDuoWorkerIO *io,
     RCLog(logger,
         @"RC DUO OWNED_HELPER prepared=1 self=0x%016llx dummy=0x%016llx target=0x%016llx dummy_tro=0x%016llx target_tro=0x%016llx",
         selfThread, dummyThread, targetThread, dummyTro, targetTro);
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"owned-helper-pre-tro")) goto cleanup;
     if (!helperCallPreflight) {
         RCLog(logger, @"RC DUO OWNED_HELPER setup=connect-worker state=begin");
@@ -7595,7 +7601,7 @@ BOOL krw_duo_owned_helper_probe(RCDuoWorkerIO *io,
             operationError = RCError(78,
                 @"owned exception port was not verified through Mach");
     }
-    quiesced = RCQuiesceTransport(180000, logger, &operationError,
+    quiesced = RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                                   @"owned-helper-post-tro");
 
 cleanup:
@@ -7975,7 +7981,7 @@ static BOOL RCAcquireTargetTaskPort(
     if (!armedReadback || !armedSessionEnded ||
         armedGuard != deliverGuardWord || armedInfo != machInfo ||
         armedCode != guardCode ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"task-port-pre-tro")) {
         if (!operationError) operationError = RCError(117,
             @"SpringBoard guard fields did not verify");
@@ -8008,7 +8014,7 @@ static BOOL RCAcquireTargetTaskPort(
         @"RC DUO TASK_PORT exception_action=installed behavior=DEFAULT ast=issued");
 
     uint32_t exceptionTimeoutMS = MACH_PORT_VALID(registeredPort) ?
-        120000 : 10000;
+        kRCDuoHelperTransportTimeoutMs : 10000;
     if (!RCWaitDefaultException(exceptionPort, &message,
                                 exceptionTimeoutMS,
                                 &operationError,
@@ -8061,7 +8067,7 @@ static BOOL RCAcquireTargetTaskPort(
     if (taskPolicyBypassed) {
         if (!RCWrite64(policyWordAddress, originalPolicyWord,
                        &operationError, @"platform task policy restore") ||
-            !RCQuiesceTransport(180000, logger, &operationError,
+            !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                                 @"platform-task-policy-restore")) {
             goto cleanup;
         }
@@ -8094,7 +8100,7 @@ static BOOL RCAcquireTargetTaskPort(
         targetPID);
     if (!RCWrite64(guardWordAddress, originalGuardWord, &operationError,
                    @"task-port post-reply guard restore") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"task-port-post-reply-guard")) {
         goto cleanup;
     }
@@ -8200,7 +8206,7 @@ cleanup:
                                  @"task-port cleanup guard") && restored;
         }
         if (restored && RCQuiesceTransport(
-                180000, logger, NULL, @"task-port-cleanup-fields")) {
+                kRCDuoHelperTransportTimeoutMs, logger, NULL, @"task-port-cleanup-fields")) {
             guardPatched = NO;
             guardFieldsPatched = NO;
         }
@@ -8210,7 +8216,7 @@ cleanup:
         BOOL restored = RCWrite64(
             policyWordAddress, originalPolicyWord, &restoreError,
             @"platform task policy rollback") &&
-            RCQuiesceTransport(180000, logger, &restoreError,
+            RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &restoreError,
                                @"platform-task-policy-rollback");
         RCLog(logger,
             @"RC DUO TASK_PORT policy_rollback restored=%d address=0x%016llx original=0x%016llx",
@@ -8226,7 +8232,7 @@ cleanup:
         BOOL restored = RCWrite64(
             taskPortWordAddress, originalTaskPortWord, &restoreError,
             @"task-port type rollback") &&
-            RCQuiesceTransport(180000, logger, &restoreError,
+            RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &restoreError,
                                @"task-port-type-rollback");
         RCLog(logger,
             @"RC DUO TASK_PORT type_rollback restored=%d address=0x%016llx original=0x%016llx",
@@ -8523,7 +8529,7 @@ BOOL krw_duo_owned_saved_state_probe(RCDuoWorkerIO *io,
             savedStateAddress + offsetof(RCDuoSavedState64, jophash),
             computedRedirectedHash, &operationError,
             @"owned ARM_SAVED_STATE64 jophash redirect") ||
-        !RCQuiesceTransport(180000, logger, &operationError,
+        !RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"owned-saved-state")) goto cleanup;
     quiesced = YES;
     RCLog(logger,
@@ -9233,7 +9239,7 @@ cleanup:
         signer.optionsMarked = NO;
     }
     BOOL quiesced = RCQuiesceTransport(
-        180000, logger, &operationError, @"pac-signer-probe");
+        kRCDuoHelperTransportTimeoutMs, logger, &operationError, @"pac-signer-probe");
     if (quiesced && !signer.optionsMarked)
         RCDestroyPACSigner(&signer);
     else
@@ -10938,6 +10944,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
                                void (^progress)(NSInteger),
                                pid_t *remotePID, krw_log_block_t logger,
                                NSError **error) {
+    gRCDuoHelperQuarantined = NO;
     if (!krw_duo_remotecall_milestone_is_supported()) {
         if (error) *error = RCError(1,
             @"RemoteCall milestone requires an exact supported x1 build");
@@ -11403,7 +11410,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
 
     // In particular, drain the model that read targetTro+exc_actions before
     // thread_set_exception_ports can retire that threads_ro allocation.
-    if (!RCQuiesceTransport(180000, logger, &operationError, @"pre-tro")) {
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError, @"pre-tro")) {
         goto cleanup;
     }
 
@@ -11635,7 +11642,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
     // All objects targeted by delayed models (dummy and PAC helpers included)
     // remain alive until this drain completes.  SpringBoard is already running
     // again, so an unload backlog cannot strand its oldest thread.
-    if (!RCQuiesceTransport(180000, logger, &operationError,
+    if (!RCQuiesceTransport(kRCDuoHelperTransportTimeoutMs, logger, &operationError,
                             @"post-target-resume")) goto cleanup;
     postTargetQuiesced = YES;
 
@@ -11740,6 +11747,13 @@ cleanup:
               @"RC DUO CLEANUP target_handler_retained=1 reason=threads-ro-rotated reboot_required=1 pid=%d",
               springBoardPID);
     }
+    if (gRCDuoHelperQuarantined) {
+        gRCDuoCleanupRequiresReboot = YES;
+        gRCDuoCleanupRebootTargetPID = springBoardPID;
+        RCLog(logger,
+              @"RC DUO CLEANUP helper_quarantined=1 reboot_required=1 pid=%d",
+              springBoardPID);
+    }
     if (!success && firstExceptionReceived && !firstExceptionReplied) {
         NSError *replyError = nil;
         if (!RCPrepareCrossProcessExceptionReply(
@@ -11800,7 +11814,7 @@ cleanup:
         (MACH_PORT_VALID(dummyThreadMach) ||
          MACH_PORT_VALID(pacSigner.thread))) {
         helperReleaseSafe = RCQuiesceTransport(
-            180000, logger, NULL, @"cleanup-helpers");
+            kRCDuoHelperTransportTimeoutMs, logger, NULL, @"cleanup-helpers");
     }
     if (MACH_PORT_VALID(selfThreadMach)) {
         mach_port_deallocate(mach_task_self(), selfThreadMach);
