@@ -122,6 +122,7 @@ Terminus Offset Probe.
 | Device | iOS | Build | RemoteCall | Source | Upstream evidence |
 | --- | --- | --- | --- | --- | --- |
 | iPhone 15 Pro (`iPhone16,1`) | 27.0.1 | `24A446` | yes (shares the `iPhone16,2` block and kernelcache) | PR #33 | KRW proof + animated SpringBoard overlay, `getpid=37`, exact restore |
+| iPhone 17 (`iPhone18,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone18,2` block and kernelcache) | Cyanide PR #16 | KRW probe passed on the phone (`capabilities=0xbff`); no SpringBoard run reported |
 | iPhone 17 (`iPhone18,3`) | 27.2.1 | `24B156` | yes (own block) | PR #34 | KRW proof + SpringBoard overlay on two boots |
 | iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | no | PR #38 | KRW proof via the Fluidity adapter; kernel R/W only |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |

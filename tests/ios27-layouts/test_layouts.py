@@ -12,6 +12,7 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone12,8", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,8", "24A446", "27.0.1", LIGHTNING, A13),
          ("iPhone16,2", "24A446", "27.0.1", COLL, A17),
          ("iPhone18,1", "24A446", "27.0.1", NEW, A19), ("iPhone18,2", "24A446", "27.0.1", NEW, A19),
+         ("iPhone18,3", "24A446", "27.0.1", NEW, A19),
          ("iPhone19,2", "24A446", "27.0.1", NEW, A20), ("iPhone19,4", "24A94425", "27.1", NEW, A20),
          ("iPhone19,4", "24A94232", "27.1", NEW, A20),
          ("iPhone15,3", "24B156", "27.2.1", NEW, None), ("iPhone15,3", "24B5089g", "27.2", NEW, None),
