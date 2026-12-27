@@ -60,7 +60,11 @@ as the reference. It contains:
 Fill the `evidence` object with how each value was found (the function, the
 instruction, the tool). Unexplained numbers can't be reviewed.
 
-**b) RemoteCall offsets (needed for tweaks).** These are the fields of
+**b) RemoteCall offsets (needed for tweaks).** Start with
+[`tools/terminus/rcfinder`](tools/terminus/rcfinder/README.md). It ports the
+globals and the `proc_*`/`task_*` fields from a supported kernelcache and
+marks which values need checking by hand. The rest of the block still has to
+be found by hand, as described here. These are the fields of
 `KRWDuoRemoteCallOffsets` in [`Cyanide/terminus/sources/krw/offsets_24a94425.h`](Cyanide/terminus/sources/krw/offsets_24a94425.h):
 `allproc`, the PID hash descriptor, and the `proc`, `task`, `thread` and
 `ipc` offsets. Use an existing block from a similar kernel as the template.
