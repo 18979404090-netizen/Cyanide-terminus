@@ -289,6 +289,7 @@ typedef enum {
     KRWDuoRemoteCallTarget24A446ProMax,
     KRWDuoRemoteCallTarget24A446H18Phone14,
     KRWDuoRemoteCallTarget24B156H18_3,
+    KRWDuoRemoteCallTarget24B156H18Air,
 } KRWDuoRemoteCallTarget;
 
 static inline int KRWDuoSystemValueEquals(const char *name,
@@ -343,6 +344,11 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone18,3") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156H18_3;
+        /* iPhone Air (iPhone18,4 / 24B156) — Fluidity PR #4 by the author of
+         * Terminus PR #38; its own kernelcache. */
+        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone18,4") &&
+                   KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
+            target = KRWDuoRemoteCallTarget24B156H18Air;
         /* iPhone 16e (iPhone17,5 / 24A446) — Terminus PR #13 by @amania-Jailbreak; unverified. */
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone17,5") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
@@ -713,6 +719,37 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.platform_task_policy = UINT64_C(0xfffffe0007ebd600);
             // shared_region_update_task stores the 32-bit slide at +0x640
             // on this build; the inherited +0x644 reads zero.
+            offsets.task_shared_region_slide = 0x640;
+            offsets.thread_control_port = 0x458;
+            offsets.thread_t_tro = 0x420;
+            offsets.thread_task_threads = 0x410;
+            offsets.thread_mutex_lck_mtx_data = 0x448;
+            offsets.thread_ctid = 0x4f8;
+            offsets.thread_ipc_active = 0x43b;
+            offsets.thread_ast = 0x43c;
+            offsets.thread_size = 0x5e0;
+            offsets.thread_zone_element_size = 0x7e0;
+            offsets.thread_mach_exc_os_reason = 0x3c0;
+            offsets.thread_mach_exc_type = 0x3c4;
+            offsets.thread_mach_exc_code = 0x3c8;
+            offsets.thread_mach_exc_subcode = 0x3d0;
+        });
+        return &offsets;
+    }
+
+    /* iPhone Air (iPhone18,4 / 24B156) — from RomashkaTea/Fluidity PR #4,
+     * whose author ran SpringBoard animation changes on the phone with these
+     * values; not run with Cyanide. rcfinder, ported from iPhone18,3 / 24B156
+     * on Apple's exact kernelcache (sha256 d2847124...), gives the same three
+     * globals and the same thread and task fields. */
+    if (target == KRWDuoRemoteCallTarget24B156H18Air) {
+        static dispatch_once_t once;
+        static KRWDuoRemoteCallOffsets offsets;
+        dispatch_once(&once, ^{
+            offsets = kKRWDuoRemoteCallOffsets24A94425;
+            offsets.allproc = UINT64_C(0xfffffe000b854940);
+            offsets.pid_hash_descriptor = UINT64_C(0xfffffe000b90b7f8);
+            offsets.platform_task_policy = UINT64_C(0xfffffe0007eb9600);
             offsets.task_shared_region_slide = 0x640;
             offsets.thread_control_port = 0x458;
             offsets.thread_t_tro = 0x420;

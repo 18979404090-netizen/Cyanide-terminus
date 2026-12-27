@@ -2282,8 +2282,7 @@ static const KRWTargetProfile kProfiles[] = {
     {
         // iPhone Air (iPhone18,4) / 24B156 — Terminus PR #38 by @WhiteCat2333,
         // runtime-validated by its author through the Fluidity adapter; not
-        // yet run with Cyanide.  Kernel read/write only: no RemoteCall offset
-        // table, so SpringBoard tweaks cannot inject on this target yet.
+        // yet run with Cyanide.  RemoteCall offsets: 24B156H18Air (Fluidity PR #4).
         // Exact kernelcache sha256 d2847124...c359270.
         .identifier = "iphone18,4-24B156",
         .machine = "iPhone18,4",
