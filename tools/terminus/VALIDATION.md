@@ -160,6 +160,14 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone14,8` (14 Plus) / 24A446 has the same kernelcache sha256 as
+  `iPhone14,7` (`c28f4fc9…0445`), so it reuses the iPhone 14 row and the
+  `KRWDuoRemoteCallTarget24A446H18Phone14_7` target. `iPhone14,6` (SE 3) has
+  its own kernelcache (`786677a1…9e71`), with the same A15/H11 geometry as
+  iPhone14,7. rcfinder gives the A15 thread fields and PID hashes
+  (`0xfffffff00ad941f8` for 14/14 Plus; `0xfffffff00adfc1f8` for SE 3);
+  `allproc` and platform policy are zero, so both are PID-hash-only like the
+  13 Pro row. All three are unverified on hardware.
 - `iPhone18,5` (17e) / 24A446 has its own kernelcache
   (sha256 `d9c88fa5…cfd1de`). Target-profile base addresses come from that
   kernelcache and the H16/hwx-10 ANE geometry matches iPhone18,3; the allproc
