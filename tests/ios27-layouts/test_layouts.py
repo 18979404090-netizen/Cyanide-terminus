@@ -5,6 +5,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 KEX = HERE.parent.parent / "Cyanide" / "kexploit"
 A13 = dict(t_tro=0x408, ctid=0x4d8, ast=0x424, threads=0x3f8, code=0x3b0, guard=0x5ec, cpu=0x1b0, name=0x55c, rop=0x1c8, jop=0x1d0, wide=0)
 A17 = dict(t_tro=0x410, ctid=0x4e8, ast=0x42c, threads=0x400, code=0x3b8, guard=0x614, cpu=0x1b8, name=0x55c, rop=0x1c8, jop=0x1d0, wide=0)
+A14 = dict(t_tro=0x408, ctid=0x4e0, ast=0x424, threads=0x400, code=0x3b8, guard=0x614, cpu=0x1b0, name=0x55c, rop=0x1c8, jop=0x1d0, wide=0)
 A15 = A17   # the 13 Pro offsets have the same thread and task fields
 A16 = A17   # so do the iPhone 15 offsets
 A18 = dict(t_tro=0x418, ctid=0x4f0, ast=0x434, threads=0x408, code=0x3c0, guard=0x614, cpu=0x1b8, name=0x55c, rop=0x1c8, jop=0x1d0, wide=0)
@@ -17,6 +18,7 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone16,1", "24A446", "27.0.1", COLL, A17), ("iPhone16,2", "24A446", "27.0.1", COLL, A17),
          ("iPhone17,1", "24A446", "27.0.1", NEW, A18), ("iPhone17,2", "24A446", "27.0.1", NEW, A18),
          ("iPhone17,3", "24A446", "27.0.1", NEW, A18), ("iPhone17,4", "24A446", "27.0.1", NEW, A18),
+         ("iPhone13,2", "24A446", "27.0.1", NEW, A14), ("iPhone13,3", "24A446", "27.0.1", NEW, A14),
          ("iPhone14,2", "24A446", "27.0.1", NEW, A15), ("iPhone14,3", "24A446", "27.0.1", NEW, A15),
          ("iPhone14,6", "24A446", "27.0.1", NEW, A15), ("iPhone14,7", "24A446", "27.0.1", NEW, A15),
          ("iPhone14,8", "24A446", "27.0.1", NEW, A15),

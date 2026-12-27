@@ -160,6 +160,12 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone13,2` / `iPhone13,3` (iPhone 12 / 12 Pro) share the 24A446
+  kernelcache (`76e0da78…1fd4`). The ANE is `AppleH11ANEInterface`; the hwx-4
+  H18 carrier geometry is an assumption from the A13/A15/A16 progression. The
+  rcfinder draft from `24A446H18Phone14` gives the A14 thread layout and PID
+  hash `0xfffffff00ad73288`, with no allproc/policy. `task_shared_region_slide`
+  at `0x4c4` was lower confidence. Not run on hardware.
 - `iPhone14,8` (14 Plus) / 24A446 has the same kernelcache sha256 as
   `iPhone14,7` (`c28f4fc9…0445`), so it reuses the iPhone 14 row and the
   `KRWDuoRemoteCallTarget24A446H18Phone14_7` target. `iPhone14,6` (SE 3) has
