@@ -234,18 +234,18 @@ under the license terms.
 Open this page on your iPhone/iPad and tap one of the buttons below.
 
 <p align="center">
-  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/kolbicz/cyanide/main/source.json" target="_blank">
+  <a href="https://celloserenity.github.io/altdirect/?url=https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/source.json" target="_blank">
     <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/AltSource_Blue.png?raw=true" alt="Add AltSource" width="200">
   </a>
-  <a href="https://github.com/kolbicz/cyanide/releases/latest" target="_blank">
+  <a href="https://github.com/kolbicz/Cyanide-terminus/releases" target="_blank">
     <img src="https://github.com/CelloSerenity/altdirect/blob/main/assets/png/Download_Blue.png?raw=true" alt="Download .ipa" width="200">
   </a>
 </p>
 
 ## Feedback
 
-- [Report a bug](https://github.com/kolbicz/cyanide/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/kolbicz/cyanide/issues/new?template=feature_request.yml)
+- [Report a bug](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/kolbicz/Cyanide-terminus/issues/new?template=feature_request.yml)
 
 ## Beta Tweaks
 
