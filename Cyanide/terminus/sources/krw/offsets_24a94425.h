@@ -509,6 +509,10 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_t_tro = 0x410;
             offsets.thread_task_threads = 0x400;
             offsets.thread_mutex_lck_mtx_data = 0x438;
+            // Checked in the 24A446 kernelcache: thread creation stores the task's
+            // two keys here. The inherited 0x1d0/0x1d8 are the A19 fields.
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
             offsets.thread_ctid = 0x4e8;
             offsets.thread_ipc_active = 0x42b;
             offsets.thread_ast = 0x42c;
@@ -582,6 +586,10 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_task_threads = 0x408;
             offsets.thread_t_tro = 0x418;
             offsets.thread_mutex_lck_mtx_data = 0x440;
+            // Checked in the 24A446 kernelcache: thread creation stores the task's
+            // two keys here. The inherited 0x1d0/0x1d8 are the A19 fields.
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
             offsets.thread_ctid = 0x4f0;
             offsets.thread_ipc_active = 0x433;
             offsets.thread_ast = 0x434;
@@ -621,6 +629,10 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_task_threads = 0x408;
             offsets.thread_t_tro = 0x418;
             offsets.thread_mutex_lck_mtx_data = 0x440;
+            // Checked in the 24A446 kernelcache: thread creation stores the task's
+            // two keys here. The inherited 0x1d0/0x1d8 are the A19 fields.
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
             offsets.thread_ctid = 0x4f0;
             offsets.thread_ipc_active = 0x433;
             offsets.thread_ast = 0x434;
@@ -798,6 +810,10 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_t_tro = 0x410;
             offsets.thread_task_threads = 0x400;
             offsets.thread_mutex_lck_mtx_data = 0x438;
+            // Checked in the 24A446 kernelcache: thread creation stores the task's
+            // two keys here. The inherited 0x1d0/0x1d8 are the A19 fields.
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
             offsets.thread_ctid = 0x4e8;
             offsets.thread_ipc_active = 0x42b;
             offsets.thread_ast = 0x42c;
