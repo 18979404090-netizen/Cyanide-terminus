@@ -272,6 +272,60 @@ static const KRWDuoRemoteCallOffsets kKRWDuoRemoteCallOffsets24B156A13 = {
     .ipc_port_kobject = 0x50,
 };
 
+/* iPhone 12 family (iPhone13,1-13,4) / 24B156 — rcfinder draft from the
+ * A14 24A446 target.  No allproc/platform policy; PID-hash only. */
+static const KRWDuoRemoteCallOffsets kKRWDuoRemoteCallOffsets24B156A14 = {
+    .allproc = 0,
+    .pid_hash_descriptor = 0xfffffff00adb4368ULL,
+    .platform_task_policy = 0,
+    .proc_list_next = 0x0,
+    .proc_ro = 0x18,
+    .proc_ro_ucred = 0x30,
+    .proc_pid = 0x60,
+    .proc_name = 0x55c,
+    .proc_task = 0,
+    .proc_pid_hash_link = 0xa0,
+    .proc_uthlist = 0x90,
+    .proc_sigacts = 0x190,
+    .proc_sigmask = 0x548,
+    .proc_sigignore = 0x54c,
+    .proc_sigcatch = 0x550,
+    .task_threads = 0x50,
+    .task_map = 0x28,
+    .task_itk_space = 0x310,
+    .task_exc_guard = 0x614,
+    .task_map_access_flags = 0x6c8,
+    .task_shared_region_slide = 0x4d4,
+    .thread_task_threads = 0x400,
+    .thread_t_tro = 0x408,
+    .thread_options = 0xc8,
+    .thread_machine_flags = 0x100,
+    .thread_control_port = 0x448,
+    .thread_machine_user_state = 0x110,
+    .thread_machine_kstackptr = 0x150,
+    .thread_machine_cpu_data = 0x1b0,
+    .thread_rop_pid = 0x1c8,
+    .thread_jop_pid = 0x1d0,
+    .thread_mutex_lck_mtx_data = 0x430,
+    .thread_ctid = 0x4e0,
+    .thread_mach_exc_os_reason = 0x3b0,
+    .thread_mach_exc_type = 0x3b4,
+    .thread_mach_exc_code = 0x3b8,
+    .thread_mach_exc_subcode = 0x3c0,
+    .thread_ipc_active = 0x423,
+    .thread_ast = 0x424,
+    .thread_size = 0x5d0,
+    .thread_zone_element_size = 0x7d0,
+    .thread_ro_owner = 0x0,
+    .thread_ro_task = 0x28,
+    .thread_ro_exc_actions = 0x30,
+    .arm_kernel_saved_state_sp = 0x60,
+    .ipc_space_table = 0x48,
+    .ipc_entry_object = 0x0,
+    .ipc_entry_size = 0x18,
+    .ipc_port_kobject = 0x50,
+};
+
 /*
  * The iPhone19,2 / 24A446 kernel has the same arm64e.x1 structure layout as
  * iPhone19,4 / 24A94425.  The corresponding code sites are instruction-for-
@@ -288,6 +342,7 @@ typedef enum {
     KRWDuoRemoteCallTarget24A446H18_5,
     KRWDuoRemoteCallTarget24A446H18Phone16,
     KRWDuoRemoteCallTarget24B156A13,
+    KRWDuoRemoteCallTarget24B156A14,
     KRWDuoRemoteCallTarget24B156H18,
     KRWDuoRemoteCallTarget24A446H17Phone17_5,
     KRWDuoRemoteCallTarget24A446H17Phone17_1,
@@ -352,6 +407,12 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                     KRWDuoSystemValueEquals("hw.machine", "iPhone12,5")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156A13;
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone13,1") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,3") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,4")) &&
+                   KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
+            target = KRWDuoRemoteCallTarget24B156A14;
         /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — Terminus PR #8 by @elixss; unverified.
          * iPhone 17 Pro (iPhone18,1 / 24B156), same offsets — PR #26 by @KieranK07; unverified here. */
         } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone18,1") ||
@@ -563,6 +624,14 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             if (TerminusResolvedAllproc) offsets.allproc = TerminusResolvedAllproc;
             if (TerminusResolvedPidHashDescriptor) offsets.pid_hash_descriptor = TerminusResolvedPidHashDescriptor;
             if (TerminusResolvedPlatformTaskPolicy) offsets.platform_task_policy = TerminusResolvedPlatformTaskPolicy;
+        });
+        return &offsets;
+    }
+    if (target == KRWDuoRemoteCallTarget24B156A14) {
+        static dispatch_once_t once;
+        static KRWDuoRemoteCallOffsets offsets;
+        dispatch_once(&once, ^{
+            offsets = kKRWDuoRemoteCallOffsets24B156A14;
         });
         return &offsets;
     }
