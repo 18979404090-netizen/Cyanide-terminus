@@ -1,6 +1,22 @@
 #import <Foundation/Foundation.h>
+#include <stdbool.h>
 
 NS_ASSUME_NONNULL_BEGIN
+
+// Per-build kernel virtual-address/tag layout, mirrored from the signed
+// offsets profile. Wide-VA (MTE) builds preserve the pointer tag nibble;
+// classic 39-bit builds strip PAC/tag bits before arithmetic.
+typedef struct {
+    uint32_t bits;
+    uint64_t vaMask;
+    uint64_t signBit;
+    uint64_t signExtendMask;
+    uint64_t tagMask;
+    uint32_t tagBits;
+    uint32_t tagShift;
+    bool preserveTag;
+    bool topByteTag;
+} KRWVALayout;
 
 typedef struct {
     const char *identifier;
@@ -62,11 +78,19 @@ typedef struct {
     // otherwise. iPhone14,5/24B156 pairs the H18 zero carrier with 165
     // (main-sp+0xe0). From Terminus PR #27 by @ogt1rth.
     uint32_t exactCallerProcedureLowPlane;
+    // VA/tag layout for this build. This is the per-device source of truth
+    // for pointer canonicalization (see lara-f2's va_layout handling).
+    KRWVALayout vaLayout;
 } KRWTargetProfile;
 
 FOUNDATION_EXPORT const KRWTargetProfile *_Nullable
 KRWTargetProfileFind(NSString *machine, NSString *build);
 
 FOUNDATION_EXPORT NSString *KRWTargetProfileName(const KRWTargetProfile *profile);
+
+// Runtime profile override for builds admitted by the signed lara offsets
+// profile. The static table remains the offline fallback for known devices.
+FOUNDATION_EXPORT bool KRWTargetProfileSetDynamic(const KRWTargetProfile *profile);
+FOUNDATION_EXPORT void KRWTargetProfileClearDynamic(void);
 
 NS_ASSUME_NONNULL_END
