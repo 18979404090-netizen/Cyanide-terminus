@@ -3422,6 +3422,8 @@ static BOOL settings_ensure_kexploit_recovery_only(void)
     return YES;
 }
 
+static NSString * const kSettingsVerboseLoggingEnabled;
+
 static BOOL settings_ensure_springboard_remote_call_locked(void)
 {
     r_settle_set_mode((int)[[NSUserDefaults standardUserDefaults] integerForKey:kSettingsRemoteSettleMode]);
@@ -3434,7 +3436,22 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
         if (g_springboard_connect_progress) g_springboard_connect_progress();
         log_user("[SESSION] Opening Duo SpringBoard session...\n");
         NSString *duoError = nil;
-        if (TerminusDuoGeneralSessionStart(&duoError)) {
+        // The Duo general session has its own logger; without passing one through
+        // here its RC DUO lines only go to stderr and never reach live.log. Wire
+        // the Verbose logging toggle to the session logger so channel-opening
+        // diagnostics are visible in the shareable log.
+        const bool verboseDuo = [[NSUserDefaults standardUserDefaults]
+                                 boolForKey:kSettingsVerboseLoggingEnabled];
+        BOOL started = NO;
+        if (verboseDuo) {
+            started = TerminusDuoGeneralSessionStartWithLogger(
+                ^(NSString *line) {
+                    if (line.length) log_user("%s\n", line.UTF8String);
+                }, &duoError);
+        } else {
+            started = TerminusDuoGeneralSessionStart(&duoError);
+        }
+        if (started) {
             g_springboard_rc_ready = 1;
             g_springboard_session_seen = 1;
             g_springboard_sandbox_escaped = 0;
