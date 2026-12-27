@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""iOS 27 file access: grants, and which tools are open."""
+import pathlib, re, subprocess, sys, tempfile
+ROOT = pathlib.Path(__file__).resolve().parents[2] / "Cyanide"
+settings = (ROOT / "SettingsViewController.m").read_text()
+
+def body(text, signature):
+    start = text.index("\n" + signature); return text[start:text.index("\n}\n", start)]
+
+# Root file calls stop on iOS 27; the shared launchd session (helper install) doesn't.
+for sig in ("NSArray<NSDictionary *> *settings_root_list_directory(", "NSData *settings_root_read_file(",
+            "BOOL settings_root_remove_xattr("):
+    code = body(settings, sig)
+    assert code.index("file_access_applies()") < code.index("pm_with_launchd_session(")
+assert "file_access_applies" not in body(settings, "static BOOL pm_with_launchd_session(")
+# Tools that still need more than /private/var/mobile stay off.
+gates = (ROOT / "ios27_availability.m").read_text()
+for tool in ("cleaner", "mobilegestalt", "callrecording", "homebar", "procmgr", "daemons", "sysinfo"):
+    assert f'@"{tool}":' in gates, tool
+for tool in ("filebrowser", "tendies"):
+    assert f'@"{tool}":' not in gates, tool
+# The Home tab has its own File Browser button; it follows the same list.
+home = (ROOT / "installer/HomeViewController.m").read_text()
+assert 'available:!ios27_unavailable_tool(@"filebrowser")' in home
+# Neither passcode writes nor Tendies reach the kernel there.
+passcode = (ROOT / "tweaks/passcode_theme.m").read_text()
+assert len(re.findall(r"vnode_apfs_ch(?:mod|own)\(", passcode)) == 2
+assert "file_access_applies()) return NO;" in body((ROOT / "tweaks/tendies.m").read_text(), "static BOOL td_restart_posterboard(void)")
+
+HARNESS = r'''
+#import <Foundation/Foundation.h>
+#import <sys/stat.h>
+static NSString *gRoot; static int gAsked; static BOOL gGrant, gRefused, gCarrier = YES;
+BOOL wq_hotdog_supports(NSString *p) { return ![p containsString:@"outside"]; }
+int64_t wq_hotdog_token(NSString *p) { gAsked++; if (!gGrant) return -4; chmod(p.fileSystemRepresentation, 0700); return 7; }
+NSString *wq_hotdog_identity_problem(void) { return nil; }
+BOOL wq_hotdog_service_refused(void) { return gRefused; }
+BOOL wq_hotdog_has_carrier(void) { return gCarrier; }
+#include "file_access_under_test.m"
+int main(int argc, char **argv) { @autoreleasepool {
+    NSString *root = @(argv[1]), *m = nil; gRoot = root;
+    NSString *closed = [root stringByAppendingPathComponent:@"closed"], *outside = [root stringByAppendingPathComponent:@"outside"];
+    mkdir(closed.UTF8String, 0); mkdir(outside.UTF8String, 0);
+    assert(!file_access_ensure_path([root stringByAppendingPathComponent:@"missing"]) && gAsked == 0);
+    assert(!file_access_ensure_path(outside) && gAsked == 0);
+    assert(file_access_ensure_path(root) && gAsked == 0);             // already open: nothing asked
+    assert(!file_access_ensure_path(closed) && gAsked == 1);          // refused
+    gGrant = YES;
+    assert(file_access_ensure_path(closed) && gAsked == 2);
+    assert(file_access_ensure_path(closed) && gAsked == 2);           // stays open
+    gGrant = NO; gCarrier = NO; assert(!file_access_ensure(&m) && [m containsString:@"iCloud Drive"]);
+    gRefused = YES; assert(!file_access_ensure(&m) && [m containsString:@"Restart"]);
+    // A refused parent still shows the folders inside it that open.
+    NSString *app = [root stringByAppendingPathComponent:@"Containers/Data/Application"];
+    [NSFileManager.defaultManager createDirectoryAtPath:app withIntermediateDirectories:YES attributes:nil error:nil];
+    mkdir([root stringByAppendingPathComponent:@"Library"].UTF8String, 0700);
+    gGrant = NO; chmod([root stringByAppendingPathComponent:@"Containers"].UTF8String, 0100);
+    assert([file_access_known_children(root) isEqual:(@[ @"Containers", @"Library" ])]);
+    assert([file_access_known_children([root stringByAppendingPathComponent:@"Containers"]) isEqual:@[ @"Data" ]]);
+    assert(!file_access_known_children(app) && !file_access_known_children(@"/private/etc"));
+    chmod([root stringByAppendingPathComponent:@"Containers"].UTF8String, 0700);
+    chmod(outside.UTF8String, 0700); puts("file access OK"); return 0;
+} }
+'''
+source = (ROOT / "utils/file_access.m").read_text()
+source = source.replace('@"/private/var/mobile"', "gRoot").replace("static NSString * const kFAMobile = gRoot", "#define kFAMobile gRoot\n//")
+source = source.replace('#import "../LogTextView.h"\n', "").replace('#import "WQHotdog.h"\n', "").replace("majorVersion >= 27", "majorVersion >= 1")
+with tempfile.TemporaryDirectory() as tmp:
+    base = pathlib.Path(tmp).resolve(); (base / "data").mkdir()
+    (base / "file_access.h").write_text((ROOT / "utils/file_access.h").read_text())
+    (base / "file_access_under_test.m").write_text(source); (base / "t.m").write_text(HARNESS)
+    subprocess.run(["clang", "-fobjc-arc", "-UNDEBUG", "-framework", "Foundation", str(base / "t.m"), "-o", str(base / "t")], check=True)
+    sys.exit(subprocess.run([str(base / "t"), str(base / "data")]).returncode)

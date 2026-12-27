@@ -329,6 +329,8 @@ void settings_tool_needs_exploit(UIViewController *tool, UITableView *tableView,
 // File work outside the sandbox for a tool screen (no SpringBoard): kernel
 // access as for Supervision, then `work` off the main thread; it may set
 // *message. Same allowFullExploit rules; completion(ok, message) on main.
+void settings_mobile_file_tool_async(const char *tag, BOOL (^work)(NSString **message),
+                                     void (^completion)(BOOL ok, NSString *message));
 void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
                                      BOOL (^work)(NSString **message),
                                      void (^completion)(BOOL ok, NSString *message));

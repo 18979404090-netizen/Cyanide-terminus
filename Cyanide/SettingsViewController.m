@@ -48,6 +48,7 @@
 #import "tweaks/themer.h"
 #import "tweaks/snowboardlite.h"
 #import "tweaks/passcode_theme.h"
+#import "utils/file_access.h"
 #import "tweaks/livewp.h"
 #import "tweaks/gravitylite.h"
 #import "tweaks/appswitchergrid.h"
@@ -5913,7 +5914,7 @@ BOOL settings_apply_passcode_theme_now(BOOL apply)
     // buffer and, when a chain session file is open, are appended to it. After a
     // fresh launch the queue run is what opens that file.
     @try {
-        if (!settings_ensure_kexploit()) {
+        if (!file_access_applies() && !settings_ensure_kexploit()) {
             log_user("[PASSCODE] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             return NO;
         }
@@ -7758,6 +7759,10 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
 // always denies is the cheapest proof that it is in effect.
 BOOL settings_filesystem_access_available(void)
 {
+    // iOS 27: no "/" extension there, only folders below /private/var/mobile.
+    if (file_access_applies())
+        return file_access_opens(@"/private/var/mobile/Library") &&
+               file_access_opens(@"/private/var/mobile/Containers/Data/Application");
     DIR *dir = opendir("/private/var/mobile/Library");
     if (!dir) return NO;
     closedir(dir);
@@ -7780,6 +7785,15 @@ void settings_unlock_filesystem_async(BOOL allowFullExploit,
     };
     if (settings_filesystem_access_available()) { finish(YES, nil); return; }
     if (!settings_device_supported()) { finish(NO, settings_unsupported_message()); return; }
+    if (file_access_applies()) {
+        // Needs no kernel access and no SpringBoard session, so no actions lock.
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSString *message = nil;
+            BOOL ok = file_access_ensure(&message);
+            finish(ok, ok ? @"File access is ready." : message);
+        });
+        return;
+    }
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         if (!settings_try_claim_actions_lock("File Browser",
                                              "[FILES] Another action is already running.")) {
@@ -8372,6 +8386,12 @@ NSSet<NSString *> *settings_active_process_names(void)
     return names;
 }
 
+// iOS 27 file access starts at mobile's folder; "/" can't be listed there.
+static NSString *settings_file_browser_start_path(void)
+{
+    return file_access_applies() ? @"/private/var/mobile" : @"/";
+}
+
 UIViewController *settings_make_cleaner_viewer(void)
 {
     return [[CleanerViewController alloc] init];
@@ -8476,6 +8496,33 @@ void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
                 } else if (!message) {
                     message = @"Kernel access isn't active. Run the chain first, then try again.";
                 }
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(ok, message); });
+    });
+}
+
+// File work below /private/var/mobile. On iOS 27 that needs file access only
+// (utils/file_access.h); before it, kernel access like the tools above.
+void settings_mobile_file_tool_async(const char *tag, BOOL (^work)(NSString **message),
+                                     void (^completion)(BOOL ok, NSString *message))
+{
+    if (!file_access_applies()) {
+        settings_kernel_file_tool_async(tag, NO, work, completion);
+        return;
+    }
+    NSString *name = [NSString stringWithUTF8String:tag ?: "Tool"];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ok = NO;
+        NSString *message = nil;
+        NSString *busy = [NSString stringWithFormat:@"[%@] Another action is already running.", name];
+        if (!settings_try_claim_actions_lock(name.UTF8String, busy.UTF8String)) {
+            message = @"Another action is already running. Try again when it has finished.";
+        } else {
+            @try {
+                if (file_access_ensure(&message)) ok = work(&message);
             } @finally {
                 settings_release_actions_lock();
             }
@@ -13784,6 +13831,9 @@ static BOOL g_pm_root_session_suspect = NO;
 
 // Runs `block` with the warm launchd session held, reusing the kill path's
 // lock, guard, settle-window wait and idle-disarm scheduling. Off-main only.
+// The file calls below only: other launchd sessions check their own support.
+static NSString * const kPMRootUnavailable = @"Root access isn't available on iOS 27 yet.";
+
 static BOOL pm_with_launchd_session(const char *what, NSString **errorOut,
                                     void (^block)(RemoteCallSession *session))
 {
@@ -14068,6 +14118,7 @@ static NSDictionary *pm_root_entry_dict(NSString *name, const struct stat *lst,
 
 NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *incompleteOut, NSString **errorOut)
 {
+    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
     if (incompleteOut) *incompleteOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14168,6 +14219,7 @@ NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *inco
 
 NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut)
 {
+    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
     if (truncatedOut) *truncatedOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14254,6 +14306,7 @@ NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *trunc
 // follows a symlink. A missing attribute counts as removed.
 BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **errorOut)
 {
+    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return NO; }
     if (!pm_root_path_ok(path) || !name || !name[0] || strlen(name) >= 256) {
         if (errorOut) *errorOut = @"Invalid path or attribute name.";
         return NO;
@@ -16399,7 +16452,7 @@ UIViewController *settings_make_process_viewer(void)
 
 UIViewController *settings_make_file_browser(void)
 {
-    return [[FileBrowserViewController alloc] initWithPath:@"/"];
+    return [[FileBrowserViewController alloc] initWithPath:settings_file_browser_start_path()];
 }
 
 UIViewController *settings_make_daemons_viewer(void)
@@ -16418,6 +16471,8 @@ static const BOOL kKernelToolsVerifiedOnMTE = NO;
 
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
+    // On iOS 27 the File Browser doesn't touch the kernel.
+    if (file_access_applies() && [row[@"custom"] isEqualToString:@"filebrowser"]) return NO;
     if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
     if (ios27_unavailable_tool(row[@"custom"])) return NO;   // shown, but disabled
     static NSSet<NSString *> *tools;
@@ -17629,7 +17684,7 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
             @"\n\nWarning: the saved originals were deleted, so the keypad art on this device cannot be proven to be the stock art. Apply saves whatever is there now as the \"original\", so Restore brings that back instead of the factory art."];
     }
 
-    if (!settings_krw_available_without_exploit()) {
+    if (!file_access_applies() && !settings_krw_available_without_exploit()) {
         message = [message stringByAppendingString:
             @"\n\nKernel access is not active yet: Cyanide runs the chain first, so this takes noticeably longer."];
     }
@@ -21058,7 +21113,7 @@ void cyanide_present_contact(UIViewController *host)
                     return;
                 }
                 if ([bundle[@"custom"] isEqualToString:@"filebrowser"]) {
-                    FileBrowserViewController *fb = [[FileBrowserViewController alloc] initWithPath:@"/"];
+                    FileBrowserViewController *fb = [[FileBrowserViewController alloc] initWithPath:settings_file_browser_start_path()];
                     [self.navigationController pushViewController:fb animated:YES];
                     return;
                 }

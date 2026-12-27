@@ -457,11 +457,13 @@ static const BOOL kHomeToolsAvailable = NO;
                                     icon:@"list.bullet.rectangle.fill"
                                    color:UIColor.systemIndigoColor
                                      sel:@selector(openProcessViewer)]];
-    [s addArrangedSubview:[self toolButton:@"File Browser"
-                                     sub:@"Browse files and edit plists"
-                                    icon:@"folder.fill"
-                                   color:UIColor.systemBlueColor
-                                     sel:@selector(openFileBrowser)]];
+    // Needs no kernel access on iOS 27, so it doesn't wait for the other tools.
+    [s addArrangedSubview:[self button:@"File Browser"
+                                   sub:@"Browse files and edit plists"
+                                  icon:@"folder.fill"
+                                 color:UIColor.systemBlueColor
+                                   sel:@selector(openFileBrowser)
+                             available:!ios27_unavailable_tool(@"filebrowser")]];
     [s addArrangedSubview:[self toolButton:@"Daemon Manager"
                                      sub:@"Turn system services off and on"
                                     icon:@"gearshape.2.fill"

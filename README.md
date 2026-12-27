@@ -116,6 +116,12 @@ the Cache Cleaner deletes what you select.
 
 ## Tools
 
+On iOS 27, File Browser, Wallet Card Art, Tendies and Passcode Style open files
+through hotd0g, so they need no exploit run. They reach folders under
+`/private/var/mobile` only, and root access in the File Browser is off. Only the
+File Browser has been tried on a phone so far. The other file tools are disabled
+on iOS 27 for now.
+
 ### Settings → Lara
 
 Ideas from [lara](https://github.com/rooootdev/lara) by rooootdev, ported with
@@ -400,6 +406,7 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 
 - [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
 - [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
+- [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (`lostfnm`): file access on iOS 27 without the exploit, taken from [WQ Files](https://github.com/kolbicz/WQFiles) (GPL-3.0-or-later).
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).
 - [`neonmodder123`](https://github.com/neonmodder123): Web Respring method.
@@ -465,6 +472,11 @@ licenses permits combining them. They are the
 [GPL-3.0 text](Cyanide/terminus/LICENSE-Terminus-GPL-3.0.txt) and the
 [list of changes](Cyanide/terminus/PROVENANCE.txt). The app shows the same texts
 under Settings → About → Licenses.
+
+`Cyanide/utils/WQHotdog.h` and `WQHotdog.m` come from
+[WQ Files](https://github.com/kolbicz/WQFiles) and
+[hotd0g](https://github.com/lostfnm/hotd0g) and remain under
+**GPL-3.0-or-later**.
 
 The NSBar, NiceBar Lite, SnowBoard Lite, and LiveWP ports adapt AGPL-3.0 code
 from [`d1y/cyanide-ios`](https://github.com/d1y/cyanide-ios) and remain in the

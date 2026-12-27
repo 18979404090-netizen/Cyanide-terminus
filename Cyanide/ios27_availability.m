@@ -77,8 +77,7 @@ NSString *ios27_unavailable_section(NSInteger settingsSection)
         case SectionLocationSim:     return kProcess;
         case SectionOTA:
         case SectionSupervision:
-        case SectionNanoRegistry:
-        case SectionPasscodeTheme:   return kFiles;
+        case SectionNanoRegistry:    return kFiles;
         default:                     return nil;
     }
 }
@@ -97,16 +96,13 @@ NSString *ios27_unavailable_tool(NSString *tool)
             @"procmgr":       kProcess,
             @"daemons":       kProcess,
             @"sysinfo":       kProcess,
-            @"filebrowser":   kFiles,
             @"cleaner":       kFiles,
             @"callrecording": kFiles,
             @"homebar":       kFiles,
             @"mobilegestalt": kFiles,
-            @"tendies":       kFiles,
             // These list apps or passes from outside Cyanide's sandbox.
             lara(LaraToolJIT):         kFiles,
             lara(LaraToolAppLimit):    kFiles,
-            lara(LaraToolCards):       kFiles,
             lara(LaraToolDecrypt):     kFiles,
             lara(LaraToolFonts):       kFiles,
             lara(LaraToolSpringBoard): kAdapt,
