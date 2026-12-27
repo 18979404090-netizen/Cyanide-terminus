@@ -10638,6 +10638,12 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
                     log_user("[OK] SpringBoard channel open.\n");
 
+                    // Before anything is reinstalled: what the last run left.
+                    BOOL lockWasApplied = [d boolForKey:kSettingsDSDoubleTapToLock] &&
+                                          settings_tweak_is_applied(kSettingsDSDoubleTapToLock);
+                    if (lockWasApplied)
+                        darksword_tweak_double_tap_check_in_session("before this run");
+
                     if (cleanupDisabledSpringBoardTweaks) {
                         settings_progress(&step, total, "Stopping disabled SpringBoard tweaks");
                         settings_stop_disabled_applied_springboard_tweaks_locked(d);
@@ -11081,6 +11087,11 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         }
                         settings_mark_tweak_applied(kSettingsSBCDockLabels, wantDockLabels);
                     }
+
+                    // After the layout steps, which rebuild the pages' icons.
+                    if ([d boolForKey:kSettingsDSDoubleTapToLock] &&
+                        settings_tweak_is_applied(kSettingsDSDoubleTapToLock))
+                        darksword_tweak_double_tap_check_in_session("after this run");
                 }
 
                 if (runStatBar) {

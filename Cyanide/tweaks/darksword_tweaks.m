@@ -1542,6 +1542,115 @@ bool darksword_tweak_double_tap_to_lock_in_session(void)
     return ok;
 }
 
+// ---- Double tap to lock: read-only check ----
+
+typedef struct { double x, y; } DSTCGPoint;
+
+// The view that would get a touch at p (in view's coordinates), named in out.
+// False when the call failed; "nothing" is a real answer.
+static bool ds_lock_hit(uint64_t view, DSTCGPoint p, uint64_t *hit, char *out, size_t outLen)
+{
+    uint64_t noEvent = 0;
+    *hit = r_msg2_main_raw(view, "hitTest:withEvent:", &p, sizeof(p),
+                           &noEvent, sizeof(noEvent), NULL, 0, NULL, 0);
+    snprintf(out, outLen, "?");
+    if (!r_last_main_ok()) return false;
+    if (!*hit) snprintf(out, outLen, "nothing");
+    else if (!ds_object_class_name(*hit, out, outLen)) snprintf(out, outLen, "0x%llx", *hit);
+    return true;
+}
+
+// Logs, for every Home Screen page, whether its tap catcher is still attached
+// and whether a tap on an empty spot reaches it. Changes nothing.
+void darksword_tweak_double_tap_check_in_session(const char *when)
+{
+    uint64_t assocKey = r_sel("darkswordDoubleTapLockGesture");
+    uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
+    uint64_t clsIC = r_class("SBIconController");
+    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
+    if (!assocKey || !catcherAssocKey || !r_is_objc_ptr(rootFC) ||
+        !r_responds(rootFC, "iconListViewCount") || !r_responds(rootFC, "iconListViewAtIndex:")) {
+        printf("[LOCKCHECK] %s: Home Screen pages not reachable\n", when);
+        return;
+    }
+    uint64_t rootView = r_msg2_main(rootFC, "view", 0, 0, 0, 0);
+    uint64_t current = r_responds(rootFC, "currentIconListView")
+        ? r_msg2_main(rootFC, "currentIconListView", 0, 0, 0, 0) : 0;
+    uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
+    if (!r_last_main_ok()) {
+        printf("[LOCKCHECK] %s: page count not readable\n", when);
+        return;
+    }
+    if (count > 32) count = 32;
+    printf("[LOCKCHECK] %s: %llu page(s)\n", when, count);
+
+    int reachable = 0, covered = 0, broken = 0, unknown = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(list)) { unknown++; continue; }
+        const char *mark = list == current ? " (current)" : "";
+        uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                        list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+        if (!r_last_call_ok()) { unknown++; continue; }
+        if (!r_is_objc_ptr(catcher)) {
+            printf("[LOCKCHECK] page[%llu]%s list=0x%llx NO CATCHER\n", i, mark, list);
+            broken++;
+            continue;
+        }
+        int attached = ds_view_in_parent(catcher, list);
+        uint64_t gr = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                   catcher, assocKey, 0, 0, 0, 0, 0, 0);
+        int gesture = r_is_objc_ptr(gr) ? ds_view_has_recognizer(catcher, gr) : 0;
+        int enabled = r_is_objc_ptr(gr) ? (int)(r_msg2(gr, "isEnabled", 0, 0, 0, 0) & 0xff) : 0;
+        DSTCGRect bounds = {0}, frame = {0};
+        bool sized = r_msg2_main_struct_ret(list, "bounds", &bounds, sizeof(bounds),
+                                            NULL, 0, NULL, 0, NULL, 0, NULL, 0) &&
+                     r_msg2_main_struct_ret(catcher, "frame", &frame, sizeof(frame),
+                                            NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+        if (!sized) { printf("[LOCKCHECK] page[%llu]%s size not readable\n", i, mark); unknown++; continue; }
+
+        // Below the icons, and in the left margin. A full page or a widget can
+        // own the first one, so one spot reaching the catcher is enough.
+        DSTCGPoint spots[2] = {
+            { bounds.x + bounds.width * 0.5, bounds.y + bounds.height * 0.68 },
+            { bounds.x + 6.0,                bounds.y + bounds.height * 0.4 },
+        };
+        bool hitOK = false, hitRead = true;
+        char names[2][96];
+        for (int s = 0; s < 2; s++) {
+            uint64_t hit = 0;
+            hitRead = ds_lock_hit(list, spots[s], &hit, names[s], sizeof(names[s])) && hitRead;
+            if (hit == catcher) { hitOK = true; snprintf(names[s], sizeof(names[s]), "catcher"); }
+        }
+        printf("[LOCKCHECK] page[%llu]%s list=0x%llx attached=%d gesture=%d enabled=%d "
+               "frame=%.0f,%.0f %.0fx%.0f of %.0fx%.0f below=%s margin=%s\n",
+               i, mark, list, attached, gesture, enabled, frame.x, frame.y, frame.width, frame.height,
+               bounds.width, bounds.height, names[0], names[1]);
+        if (attached == 0 || gesture == 0 || !enabled) broken++;
+        else if (hitOK) reachable++;
+        else if (hitRead) covered++;
+        else unknown++;
+
+        // The same spots from the top of the Home Screen: shows a view outside
+        // the page that takes the tap first.
+        if (list != current || !r_is_objc_ptr(rootView)) continue;
+        for (int s = 0; s < 2; s++) {
+            DSTCGPoint p = {0};
+            uint64_t hit = 0;
+            char name[96];
+            if (!r_msg2_main_struct_ret(list, "convertPoint:toView:", &p, sizeof(p),
+                                        &spots[s], sizeof(spots[s]), &rootView, sizeof(rootView),
+                                        NULL, 0, NULL, 0)) continue;
+            ds_lock_hit(rootView, p, &hit, name, sizeof(name));
+            printf("[LOCKCHECK]   from root view at %.0f,%.0f: %s\n", p.x, p.y,
+                   hit == catcher ? "catcher" : name);
+        }
+    }
+    printf("[LOCKCHECK] %s: reachable=%d covered=%d broken=%d unknown=%d\n",
+           when, reachable, covered, broken, unknown);
+}
+
 // Extend Lock Screen Duration.
 //
 // The lock screen's dim-then-sleep floor is the SpringBoard preference
