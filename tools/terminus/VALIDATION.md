@@ -108,8 +108,37 @@ on-device read/write/proof and cleanup pass.
 - Cyanide offsets outside the RemoteCall/primitive set. Tweak-specific
   structures still inherit nearby iOS 26 values where no iOS 27 measurement is
   available, so individual tweaks need validation separately.
-- The other Terminus profiles (`iPad16,1`, `iPhone19,2`, `iPhone19,4`) are not
-  admitted by Cyanide until their Cyanide offsets are ported.
+- The iPad profiles (`iPad16,1`, `iPad13,17`, and the remaining iPad set) are
+  not admitted for normal tweak runs; Cyanide's iPad VM-map, RemoteCall, and
+  process-viewer offsets are not ported. The `iPhone19,2` and `iPhone19,4`
+  profiles are admitted on their listed exact builds.
+
+## Complete iPhone main-build coverage (27.0.1 / 27.2 / 27.2.1)
+
+All 102 available iPhone 12–19 model/build pairs on the three main builds now
+have exact-build target profiles and RemoteCall targets. None has been run on
+hardware. The 31 profiles added in this pass cover the remaining 11 Pro/Pro Max
+and SE 2 builds on 24B119, the 14 Pro Max / iPhone 15 / 16 family builds, and
+the 17/18-family builds. Each profile uses the exact kernelcache SHA; shared
+kernel groups were grouped by SHA rather than by model name.
+
+The new RemoteCall targets are build-specific even where rcfinder returned the
+same fields for two builds. The resolved per-target globals and slides include
+A16/A20 `task_shared_region_slide 0x724`, A17 `0x648`, and A13 `0x540`.
+Existing A13 24B156 12,3/5 now select the complete `24B156A13Pro` target;
+`24B156A13` remains for compatibility. A13 `thread_mach_exc_type` in the new
+24B119/24B156 targets is kept at the A13-layout `0x3ac`; the older 24A446 A13
+references use `0xefc`, so this field needs hardware confirmation. The A13
+rcfinder values were low-confidence on some kernels.
+
+The SE 2 (`iPhone12,8`) 24A446 profile was corrected from its exact kernelcache:
+the three data bases move down by `0x8000` and the ANE planes are `237/238` and
+`93/94`. It now selects the exact-build `24A446A13_8` target and is admitted.
+
+Still blocked: the beta-only iPhone 14 Pro Max (`iPhone15,3`) `24B5089g` build,
+for which no firmware/kernelcache or thread/task layout is available in this
+workspace. The 48 iPad model/build pairs also remain; Cyanide's iPad VM-map,
+RemoteCall, and process-viewer offsets are not ported.
 
 ## Community Terminus PR profiles (ported 2026-12-27, untested in Cyanide)
 

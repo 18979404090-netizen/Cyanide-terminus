@@ -53,6 +53,7 @@
   ],
   "runtime_validated": false,
   "schema": 1,
-  "status": "community-submitted; offsets-verified, on-device validation pending (Terminus PR #37); kernel-R/W only, no RemoteCall; not run with Cyanide",
-  "templates_validated": false
+  "status": "community-submitted; offsets-verified, on-device validation pending (Terminus PR #37); not run with Cyanide. RemoteCall target added from the exact kernelcache; not hardware-tested.",
+  "templates_validated": false,
+  "remotecall": "KRWDuoRemoteCallTarget24B156A16Pro"
 }

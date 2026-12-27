@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "community-submitted via the C4rl0sG/Cyanide-terminus-16-pro-max fork; UNVERIFIED — no device logs or evidence in the fork; kernel-R/W only, no RemoteCall; not run with Cyanide",
+  "status": "community-submitted via the C4rl0sG/Cyanide-terminus-16-pro-max fork; unverified \u2014 no device logs or evidence in the fork. RemoteCall target added from the exact kernelcache; not hardware-tested.",
   "machine": "iPhone17,2",
   "build": "24B156",
   "device": "iPhone 16 Pro Max",
@@ -22,9 +22,17 @@
     "scratch_base": "0xfffffff00b9be690"
   },
   "templates": [
-    { "name": "read_s9_template", "sha256": "87ded250e2962d0ca0831c8c9eb0a189481e6522b9f509feba7fcc4625a0ad91", "note": "byte-identical to Cyanide's existing read_s9_template.hwx" },
-    { "name": "zero_s9_template", "sha256": "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe", "note": "new carrier uploaded by the fork; header valid (0xbeefface, subtype 9)" }
+    {
+      "name": "read_s9_template",
+      "sha256": "87ded250e2962d0ca0831c8c9eb0a189481e6522b9f509feba7fcc4625a0ad91",
+      "note": "byte-identical to Cyanide's existing read_s9_template.hwx"
+    },
+    {
+      "name": "zero_s9_template",
+      "sha256": "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe",
+      "note": "new carrier uploaded by the fork; header valid (0xbeefface, subtype 9)"
+    }
   ],
-  "remotecall": "none ported",
+  "remotecall": "KRWDuoRemoteCallTarget24B156A18Pro",
   "runtime_validated": false
 }

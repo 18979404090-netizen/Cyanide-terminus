@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "same kernelcache, profile and RemoteCall offsets as iPhone12,3 / 24B156; not run on this phone",
+  "status": "same kernelcache, profile and complete RemoteCall target as iPhone12,3 / 24B156; not run on this phone.",
   "machine": "iPhone12,5",
   "build": "24B156",
   "device": "iPhone 11 Pro Max",
@@ -33,7 +33,7 @@
       "note": "A13 zero carrier"
     }
   ],
-  "remotecall": "KRWDuoRemoteCallTarget24B156A13 (shared with iPhone12,3)",
+  "remotecall": "KRWDuoRemoteCallTarget24B156A13Pro",
   "runtime_validated": false,
   "kernel_sha256": "4781742a8fa192271f1a9b76a478b7aa4ceb1e1afc33732db143618110c85be1"
 }
