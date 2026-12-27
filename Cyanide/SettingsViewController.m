@@ -2994,33 +2994,21 @@ BOOL settings_device_supported(void)
     return YES;
 #endif
 
-    // iOS 27 is served by the Terminus ANE backend. Its existence also
-    // overrides the old MIE model-identifier gate below (that gate exists for
-    // the ICMPv6/DarkSword chain only): a Terminus profile proves the exact
+    // Served by the Terminus ANE backend: a profile proves the exact
     // machine/build, and the backend checks its own offset table.
     if (terminus_backend_target_supported()) return YES;
 
-    // iPhone 17 and newer (A19 / A19 Pro) and the M5 iPad Pro: Memory Integrity
-    // Enforcement blocks the exploit, so refuse up front rather than failing
-    // later with no explanation.
-    if (is_unsupported_new_device()) return NO;
-
-    BOOL ios17to18 =
-        settings_compare_system_version(@"17.0") != NSOrderedAscending &&
-        settings_compare_system_version(@"18.7.1") != NSOrderedDescending;
-
-    BOOL ios26 =
-        settings_compare_system_version(@"26.0") != NSOrderedAscending &&
-        settings_compare_system_version(@"26.0.1") != NSOrderedDescending;
-
-    return ios17to18 || ios26;
+    // This version of Cyanide runs on iOS 27.0 to 27.2.1 only. The DarkSword
+    // code for iOS 17 to 26 is still in the tree, but nothing reaches it.
+    return NO;
 }
 
 // iOS 27 support grows one device/build profile at a time, so an unsupported
 // iOS 27 device may be added later; anything older will not change.
 BOOL settings_unsupported_may_change(void)
 {
-    return settings_compare_system_version(@"27.0") != NSOrderedAscending;
+    return settings_compare_system_version(@"27.0") != NSOrderedAscending &&
+           settings_compare_system_version(@"27.2.1") != NSOrderedDescending;
 }
 
 NSString *settings_unsupported_message(void)
@@ -3029,7 +3017,7 @@ NSString *settings_unsupported_message(void)
 #if CYANIDE_VPHONE_DEBUG
     return [NSString stringWithFormat:@"VPhone debug build is bypassing Cyanide's iOS version gate on iOS %@.", version];
 #endif
-    if (settings_compare_system_version(@"27.0") != NSOrderedAscending) {
+    if (settings_unsupported_may_change()) {
         // Issue #5: say exactly what was detected and why, so people on an
         // unlisted model (e.g. iPhone 18 Pro Max) know it is expected.
         char machine[64] = {0}, build[32] = {0};
@@ -3047,12 +3035,8 @@ NSString *settings_unsupported_message(void)
              "The supported list is at github.com/kolbicz/Cyanide-terminus.",
             machine, version, build];
     }
-    if (is_unsupported_new_device()) {
-        return @"Not supported on this device on this iOS version: Memory "
-                "Integrity Enforcement (iPhone 17 and newer, M5 iPad Pro) "
-                "blocks the DarkSword exploit used on iOS 17 to 26.";
-    }
-    return [NSString stringWithFormat:@"Not supported on iOS %@. Supported: iOS/iPadOS 17.0-18.7.1, 26.0-26.0.1, or a validated Terminus iOS 27 target.", version];
+    return [NSString stringWithFormat:
+        @"Not supported on iOS %@.\n\nThis version of Cyanide needs iOS or iPadOS 27.0 to 27.2.1.", version];
 }
 
 // Stage timing for the apply log. Each settings_progress() closes the previous

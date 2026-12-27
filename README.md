@@ -1,16 +1,14 @@
 ## Supported devices
 
-**iPhone and iPad running iOS/iPadOS 17.0 – 18.7.1 or 26.0 – 26.0.1 (DarkSword), plus selected iOS 27 builds through the Terminus ANE primitive.**
+**Selected iPhones on iOS 27.0 – 27.2.1, through the Terminus ANE primitive.** Each model and build needs its own offsets, so only the ones listed here work.
 
 | | |
 | --- | --- |
-| ✅ Supported | iOS/iPadOS **17.0 – 18.7.1** (DarkSword) |
-| ✅ Supported | iOS/iPadOS **26.0 – 26.0.1** (DarkSword) |
 | 🧪 Terminus (beta) | iPhone 17 Pro Max (`iPhone18,2`) on iOS **27.0.1** (`24A446`) — tweaks confirmed applying on-device; see [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2) |
 | 🧪 Terminus (untested) | iPhone 17 Pro (`iPhone18,1`) and iPhone 17 (`iPhone18,3`, from PR #16) on iOS **27.0.1** (`24A446`) — same kernel and offsets as the 17 Pro Max, but no tweaks run on these phones yet |
 | 🧪 Terminus (untested) | Community profiles from Terminus pull requests, not yet run with Cyanide: iPhone 17 Pro / 17 Pro Max (`iPhone18,1` / `iPhone18,2`) on **27.2.1** (`24B156`); iPhone 16e (`iPhone17,5`), iPhone 16 Pro (`iPhone17,1`, from PR #10), iPhone 16 Pro Max (`iPhone17,2`) and iPhone 16 (`iPhone17,3`), both with the same kernel and offsets as the 16 Pro, `iPhone19,3`, iPhone 13 Pro (`iPhone14,2`) and iPhone 13 Pro Max (`iPhone14,3`, same kernel and offsets as the 13 Pro) on **27.0.1** (`24A446`); iPhone Duo (`iPhone19,4`) on `24B91034`; iPhone 15 Pro (`iPhone16,1`) on **27.0.1** (`24A446`, from PR #33); iPhone 17 (`iPhone18,3`) on **27.2.1** (`24B156`, from PR #34); iPhone Air (`iPhone18,4`) on **27.0.1** (`24A446`, from PR #48 and [terminus-iphone-air](https://github.com/Cheese333334/terminus-iphone-air)) and **27.2.1** (`24B156`, from PR #38 and Fluidity PR #4). Kernel read/write only, no SpringBoard tweaks yet: iPhone 14 Pro (`iPhone15,2`) on **27.2** (`24B119`) and **27.2.1** (`24B156`, from PR #37); iPhone 16 Pro Max (`iPhone17,2`) on **27.2.1** (`24B156`, from the C4rl0sG fork — unverified, no device logs). On the iPhone 13 Pro and 13 Pro Max, tools that need the process list may not work. Reports welcome: run the Terminus Offset Probe and post it on a [device profile issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) |
 | 🧪 Terminus (in progress) | iPhone 11 / 11 Pro / SE (2nd generation) on iOS **27.2.1** (`24B156`) — kernel read/write works, but the in-memory SpringBoard tweak layer does not run yet |
-| ❌ Not supported | iOS 16.x and earlier, **18.7.2 – 25.x**, **26.1 and later** on the DarkSword path; any iOS 27 device/build without an exact Terminus profile |
+| ❌ Not supported | iOS 26 and earlier, iOS **27.3** and later, and any iOS 27 device or build not listed above |
 
 **Device not listed?** On iOS 27 each device and build needs its own offsets. See [Adding a device](CONTRIBUTING-offsets.md): you can request yours from the app's **Share Device Info** button, derive offsets from Apple's kernelcache without the device, or test unverified profiles.
 
@@ -18,30 +16,13 @@
 
 > **Terminus status (iOS 27 is early beta — expect breakage):** on the iPhone 17 Pro Max (27.0.1) the full chain runs end to end: it acquires kernel read/write, opens the SpringBoard channel, and applies tweaks. On the A13 rows (iPhone 11 / 11 Pro / SE 2, 27.2.1) the primitive's profile is validated and Cyanide reaches kernel read/write and opens the SpringBoard channel, but the in-memory RemoteCall arm into SpringBoard fails, so no tweak runs there yet. Frameworks were checked against both 27.0.1 (`24A446`) and 27.2.1 (`24B156`); the gap on A13 is the SpringBoard injection layer, not iOS version compatibility.
 
-**iOS 15 and 16 are out of scope by choice, not by limitation.** Every device on
-those versions is jailbreakable with
-[Dopamine](https://github.com/opa334/Dopamine), so Cyanide has nothing to add —
-use that instead.
+**On iOS 17.0 – 18.7.1 or 26.0 – 26.0.1?** Stay on
+[Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2), the
+last version that supports them. Newer versions only run on iOS 27.
 
-iOS 17 is deliberately supported in full, including versions a jailbreak already
-covers. Coverage there depends on the device, and Cyanide does not jailbreak the
-device at all: tweaks are applied in memory for the current boot, so apps that
-refuse to run on a jailbroken device are unaffected.
-
-On the DarkSword path, any iPhone or iPad on a supported version should work,
-including A-series and M-series iPads. There is no separate device whitelist:
-Cyanide checks the iOS version and finds its kernel offsets by scanning, so
-hardware from older A-series through A18 is handled by the same code. On iOS 27
-the Terminus backend is the opposite: it is tied to an exact machine/build
-profile, and it fails closed on anything else.
-
-Confirmed working on iPhone 16 Pro Max (iOS 18.5), iPhone 15 Pro Max
-(iOS 17.3.1) and M-series iPad.
-
-> **Note:** on the DarkSword path, iPhone 17 and newer (`iPhone18,x` and above)
-> and M5 iPads (`iPad17,x` and above) are refused up front by model
-> identifier, so you get a clear message rather than a failed exploit. The
-> Terminus path admits only the exact rows listed above.
+Cyanide does not jailbreak the device: tweaks are applied in memory for the
+current boot. It is tied to exact machine and build profiles, and refuses to run
+on anything else.
 
 ## Tweaks
 

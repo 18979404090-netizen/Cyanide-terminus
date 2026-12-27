@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""iOS 27 file access: grants, and which tools are open."""
+"""iOS 27 file access: grants, which tools are open, and the version limit."""
 import pathlib, re, subprocess, sys, tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2] / "Cyanide"
 settings = (ROOT / "SettingsViewController.m").read_text()
@@ -7,6 +7,11 @@ settings = (ROOT / "SettingsViewController.m").read_text()
 def body(text, signature):
     start = text.index("\n" + signature); return text[start:text.index("\n}\n", start)]
 
+# Only Terminus targets (27.0 to 27.2.1) are supported.
+supported = body(settings, "BOOL settings_device_supported(void)")
+assert re.findall(r"return (\w+);", supported) == ["YES", "YES", "NO"], supported
+may = body(settings, "BOOL settings_unsupported_may_change(void)")
+assert '@"27.0"' in may and '@"27.2.1"' in may
 # Root file calls stop on iOS 27; the shared launchd session (helper install) doesn't.
 for sig in ("NSArray<NSDictionary *> *settings_root_list_directory(", "NSData *settings_root_read_file(",
             "BOOL settings_root_remove_xattr("):
