@@ -3031,10 +3031,8 @@ NSString *settings_unsupported_message(void)
             strlcpy(build, "unknown", sizeof(build));
         return [NSString stringWithFormat:
             @"Not supported yet: %s on iOS %@ (%s).\n\n"
-             "On iOS 27, Cyanide only runs on device and build pairs whose "
-             "kernel offsets have been ported and tested. Other models, "
-             "including A14 and newer, need more kernel read/write offsets "
-             "before they can be added.\n\n"
+             "On iOS 27, Cyanide only runs on exact device and build pairs it "
+             "has kernel offsets for. This one isn't included yet.\n\n"
              "The supported list is at github.com/kolbicz/Cyanide-terminus.",
             machine, version, build];
     }
