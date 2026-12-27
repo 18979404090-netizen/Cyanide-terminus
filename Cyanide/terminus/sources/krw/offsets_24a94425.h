@@ -337,7 +337,7 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone17,5") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_5;
-        /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; unverified. */
+        /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; tested by its author. */
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone17,1") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_1;
@@ -551,17 +551,19 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
         if (TerminusResolvedThreadROTaskOffset) offsets.thread_ro_task = TerminusResolvedThreadROTaskOffset;
         return &offsets;
     }
-    /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; unverified.
-     * The iPhone17,5 H17 layout. allproc is the shutdownwait-function global
-     * and the PID hash descriptor was confirmed with rcfinder (10/10 sites)
-     * against the iPhone18,2 kernel; both sit 0xc000 below the 16e values. */
+    /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; its author
+     * reports the SpringBoard session and a tweak (QuickLoader) working on
+     * the phone, not yet run here. The iPhone17,5 H17 layout; allproc is the
+     * shutdownwait-function global. The PID hash is off, as in the author's
+     * tested setup, so processes are found by walking allproc. (Its
+     * descriptor would be 0xfffffff00b834308: rcfinder, 10/10 sites.) */
     if (target == KRWDuoRemoteCallTarget24A446H17Phone17_1) {
         static dispatch_once_t once;
         static KRWDuoRemoteCallOffsets offsets;
         dispatch_once(&once, ^{
             offsets = kKRWDuoRemoteCallOffsets24A94425;
             offsets.allproc = UINT64_C(0xfffffff00b790280);
-            offsets.pid_hash_descriptor = UINT64_C(0xfffffff00b834308);
+            offsets.pid_hash_descriptor = 0;
             offsets.platform_task_policy = 0;
             offsets.proc_ro = 0x18;
             offsets.proc_pid = 0x60;
