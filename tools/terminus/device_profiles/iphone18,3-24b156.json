@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "community-submitted; author reports kernel R/W and SpringBoard RemoteCall on a physical iPhone 17 (Terminus PR #34); not run with Cyanide",
+  "status": "community-submitted; author reports kernel R/W and SpringBoard RemoteCall on a physical iPhone 17 (Terminus PR #34); not run with Cyanide. Uses KRWDuoRemoteCallTarget24B156H18_3; this row has not been hardware-tested in Cyanide.",
   "machine": "iPhone18,3",
   "build": "24B156",
   "kernel_sha256": "b916dad09ba26ec0988f45e2bed625f7d0231fb733f041a140da81a09b836c2c",
@@ -39,7 +39,7 @@
     "remote_call_offsets": "docs/IPHONE18_3_24B156.md",
     "task_shared_region_slide_offset": "0x640"
   },
-  "runtime_validated": true,
+  "runtime_validated": false,
   "templates_validated": true,
   "runtime_validation": {
     "date": "2026-12-26",
@@ -51,5 +51,6 @@
     "remote_call_getpid": "RC DUO RESULT function=getpid value=37 expected=37",
     "remote_call_overlay": "RC DUO CALL overlay=PASS",
     "remote_call_cleanup": "state, fields and task guard restored; boot-scoped exception handler retained; full reboot before another RemoteCall attempt"
-  }
+  },
+  "remotecall": "KRWDuoRemoteCallTarget24B156H18_3"
 }

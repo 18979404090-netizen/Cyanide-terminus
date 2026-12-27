@@ -5,7 +5,7 @@ The Terminus backend in Cyanide is gated by exact machine/build rows in
 
 | Device | iOS | Build | Status |
 | --- | --- | --- | --- |
-| iPhone 11 / 11 Pro / SE (2nd gen) | 27.2.1 | `24B156` | iPhone 11 Pro: Terminus KRW, kernel-header read, bulk session, and fast SpringBoard lookup validated. RemoteCall init is being ported to the Terminus H12 max/exact carriers; the latest build is awaiting a clean on-device run. `iPhone12,1` / `iPhone12,8` use the same A13 offsets and have allproc anchors, but have not been run in Cyanide. |
+| iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd gen) | 27.2.1 | `24B156` | iPhone 11 Pro: Terminus KRW, kernel-header read, bulk session, and fast SpringBoard lookup validated. RemoteCall init is being ported to the Terminus H12 max/exact carriers; the latest build is awaiting a clean on-device run. `iPhone12,1` / `iPhone12,8` use the same A13 offsets and have allproc anchors, but have not been run in Cyanide. |
 | iPhone 17 Pro Max (`iPhone18,2`) | 27.0.1 | `24A446` | Candidate, not yet runtime-validated in Cyanide |
 
 ## Build
@@ -108,8 +108,37 @@ on-device read/write/proof and cleanup pass.
 - Cyanide offsets outside the RemoteCall/primitive set. Tweak-specific
   structures still inherit nearby iOS 26 values where no iOS 27 measurement is
   available, so individual tweaks need validation separately.
-- The other Terminus profiles (`iPad16,1`, `iPhone19,2`, `iPhone19,4`) are not
-  admitted by Cyanide until their Cyanide offsets are ported.
+- The iPad profiles (`iPad16,1`, `iPad13,17`, and the remaining iPad set) are
+  not admitted for normal tweak runs; Cyanide's iPad VM-map, RemoteCall, and
+  process-viewer offsets are not ported. The `iPhone19,2` and `iPhone19,4`
+  profiles are admitted on their listed exact builds.
+
+## Complete iPhone main-build coverage (27.0.1 / 27.2 / 27.2.1)
+
+All 102 available iPhone 12–19 model/build pairs on the three main builds now
+have exact-build target profiles and RemoteCall targets. None has been run on
+hardware. The 31 profiles added in this pass cover the remaining 11 Pro/Pro Max
+and SE 2 builds on 24B119, the 14 Pro Max / iPhone 15 / 16 family builds, and
+the 17/18-family builds. Each profile uses the exact kernelcache SHA; shared
+kernel groups were grouped by SHA rather than by model name.
+
+The new RemoteCall targets are build-specific even where rcfinder returned the
+same fields for two builds. The resolved per-target globals and slides include
+A16/A20 `task_shared_region_slide 0x724`, A17 `0x648`, and A13 `0x540`.
+Existing A13 24B156 12,3/5 now select the complete `24B156A13Pro` target;
+`24B156A13` remains for compatibility. A13 `thread_mach_exc_type` in the new
+24B119/24B156 targets is kept at the A13-layout `0x3ac`; the older 24A446 A13
+references use `0xefc`, so this field needs hardware confirmation. The A13
+rcfinder values were low-confidence on some kernels.
+
+The SE 2 (`iPhone12,8`) 24A446 profile was corrected from its exact kernelcache:
+the three data bases move down by `0x8000` and the ANE planes are `237/238` and
+`93/94`. It now selects the exact-build `24A446A13_8` target and is admitted.
+
+Still blocked: the beta-only iPhone 14 Pro Max (`iPhone15,3`) `24B5089g` build,
+for which no firmware/kernelcache or thread/task layout is available in this
+workspace. The 48 iPad model/build pairs also remain; Cyanide's iPad VM-map,
+RemoteCall, and process-viewer offsets are not ported.
 
 ## Community Terminus PR profiles (ported 2026-12-27, untested in Cyanide)
 
@@ -156,6 +185,78 @@ Notes:
   of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
   this build used a one-map zero and direct exact writes, which do not fit this
   ANE driver.
+- `iPhone17,4` (16 Plus) / 24A446 has the same kernelcache sha256 as
+  `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
+  row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
+  on an iPhone 16 Plus yet.
+- `iPhone12,3`/`12,5` (iPhone 11 Pro/Pro Max) share a 24A446 kernelcache
+  (`f5366830…`); `iPhone12,1` (iPhone 11) has its own (`a1918ee9…`). The A13
+  24B156 reference supplies allproc, while the PID hashes
+  (`0xfffffff00ad56f88` / `0xfffffff00ad62f88`) and A13 thread/IPC fields
+  came from a rcfinder draft against the full A14 24A446 reference. The
+  A13-specific fields (threads 0x3f8, mach code 0x3b0, guard 0x5ec) were kept
+  from the A13 layout. Not run on hardware.
+- All four A14 iPhone 12 variants also share the 24B119 kernelcache
+  (`5edba8ba…`); the rcfinder result matches 24B156, so they reuse
+  `24B156A14`. Not run on hardware.
+- The A15 iPhone 13 family has its own 24B156 and 24B119 kernel groups. On
+  24B156, `iPhone14,2`–`14,5` share `fed58902…a267`, `iPhone14,6` is
+  `7963edd8…cda4`, and `iPhone14,7`/`14,8` share `3bdfeb70…9b6b`. On 24B119
+  the corresponding SHAs are `eca347bf…5561`, `61b0a7e7…0974` and
+  `c81fb9d2…410a`. Each group gets its own target profile from
+  `target_profile.py`. The H18/template geometry follows the existing
+  same-build A15 row (`iPhone14,5` on 24B156, `iPhone14,4` on 24B119); that
+  is an assumption, not a hardware measurement. The 24B119 and 24B156
+  RemoteCall targets stay separate because the kernel SHAs differ, even
+  though rcfinder returns the same A15 fields and PID hashes per group
+  (`0xfffffff00adf42d8`, `0xfffffff00ae402d8`, `0xfffffff00add42d8`).
+  `task_shared_region_slide 0x648` was a low-confidence (2/10) draft value.
+  Allproc and platform policy stay zero. No A15 24B119/24B156 row has run
+  on hardware in Cyanide.
+- All four A14 iPhone 12 variants also share the 24B156 kernelcache
+  (`2f50ac8d…`). `rcfinder` gives PID hash `0xfffffff00adb4368`, the A14
+  thread layout, and `task_shared_region_slide 0x4d4`; allproc/policy stay
+  zero. They use `24B156A14`. Not run on hardware.
+- `iPhone14,5` (iPhone 13) / 24A446 has the same kernelcache as the 13 Pro
+  (`d99b7719…`), while `iPhone14,4` (13 mini) has its own (`8998bb19…`).
+  rcfinder on the 13 mini returns the same A15 thread/task layout and PID hash
+  `0xfffffff00adb41f8`, so both use `24A446H18Phone14`; no allproc/policy.
+- `iPhone13,1` / `iPhone13,4` (iPhone 12 mini / 12 Pro Max) also share the
+  exact 24A446 kernelcache with `iPhone13,2`/`13,3`, so all four A14 iPhone 12
+  variants use the one `24A446Phone12` target and target profile geometry.
+- `iPhone13,2` / `iPhone13,3` (iPhone 12 / 12 Pro) share the 24A446
+  kernelcache (`76e0da78…1fd4`). The ANE is `AppleH11ANEInterface`; the hwx-4
+  H18 carrier geometry is an assumption from the A13/A15/A16 progression. The
+  rcfinder draft from `24A446H18Phone14` gives the A14 thread layout and PID
+  hash `0xfffffff00ad73288`, with no allproc/policy. `task_shared_region_slide`
+  at `0x4c4` was lower confidence. Not run on hardware.
+- `iPhone14,8` (14 Plus) / 24A446 has the same kernelcache sha256 as
+  `iPhone14,7` (`c28f4fc9…0445`), so it reuses the iPhone 14 row and the
+  `KRWDuoRemoteCallTarget24A446H18Phone14_7` target. `iPhone14,6` (SE 3) has
+  its own kernelcache (`786677a1…9e71`), with the same A15/H11 geometry as
+  iPhone14,7. rcfinder gives the A15 thread fields and PID hashes
+  (`0xfffffff00ad941f8` for 14/14 Plus; `0xfffffff00adfc1f8` for SE 3);
+  `allproc` and platform policy are zero, so both are PID-hash-only like the
+  13 Pro row. All three are unverified on hardware.
+- `iPhone18,5` (17e) / 24A446 has its own kernelcache
+  (sha256 `d9c88fa5…cfd1de`). Target-profile base addresses come from that
+  kernelcache and the H16/hwx-10 ANE geometry matches iPhone18,3; the allproc
+  `0xfffffe000b8d4840`, PID hash `0xfffffe000b98b618` and policy
+  `0xfffffe0007ebd600` plus the shared H18 thread fields are an `rcfinder`
+  draft from `24A446H18`. Not run on a 17e yet; target profile and RemoteCall
+  are unverified.
+- `iPhone19,7` (18 Pro Max non-US) / 24A446 has the same kernelcache sha256
+  as `iPhone19,2` (`dec73956…b3e13`), so it reuses the 18 Pro row and the
+  shared `KRWDuoRemoteCallTarget24A446` RemoteCall target. Not run on this
+  phone yet.
+- `iPhone15,5` (15 Plus) / 24A446 has the same kernelcache sha256 as
+  `iPhone15,4` (`b508b34e…0071b2`), so it reuses the iPhone 15 row and
+  `KRWDuoRemoteCallTarget24A446Phone15`. Not run on an iPhone 15 Plus yet.
+- `iPhone12,5` (11 Pro Max) / 24B156 shares the exact IPSW and kernelcache with
+  `iPhone12,3` (sha256 `5f5e7db8…268584`), so it reuses the A13 row, the A13
+  allproc anchor and `KRWDuoRemoteCallTarget24B156A13`. Not run on an 11 Pro Max
+  yet; like the other A13 rows, the SpringBoard tweak layer is still in
+  progress.
 - `iPhone15,2` and `iPhone15,3` / 24A446 share one kernelcache (sha256
   `21a5fb87…271abb`). Its kernel and `AppleH11ANEInterface` have the same
   LC_UUID as the `iPhone15,4`'s (sha256 `b508b34e…0071b2`), so the struct

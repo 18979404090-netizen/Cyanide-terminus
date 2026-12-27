@@ -51,7 +51,7 @@
     "hwx_cpu_subtype 6: initializeANESoCConfig maps the DeviceTree ane-type 144 (0x90) to field +0x90 = 6 (arch string h15); subtype 6 has no native HWX carrier, so the generic subtype-7 carriers are retargeted to 6.",
     "Runtime validation 2026-12-27 on an iPhone15,2 / iOS 27.2 (24B119): templates verified at hwx_subtype=6, KASLR slide 0x3985c000 from the bundled kernelcache, capabilities=0xbff, kread (0xfffffff043a04400 -> 0xd503201f14000a49), unaligned cross-qword 0xd write at 0xfffffff044613813 with neighbors preserved and exact restore, and the full clean read/write checks all PASS; KRW PROOF PASS total_ms=62270."
   ],
-  "runtime_validated": true,
+  "runtime_validated": false,
   "runtime_validation": {
     "date": "2026-12-27",
     "deinit": "not exercised in this run (log ends at KRW_API PROBE PASS)",
@@ -62,6 +62,7 @@
     "proof": "KRW PROOF PASS total_ms=62270; KWRITE 0xfffffff044613813 size=0xd unaligned=1 cross_qword=1 neighbors=preserved restore=exact"
   },
   "schema": 1,
-  "status": "community-submitted; author reports kernel R/W on a physical iPhone 14 Pro (Terminus PR #37); kernel-R/W only, no RemoteCall; not run with Cyanide",
-  "templates_validated": true
+  "status": "community-submitted; author reports kernel R/W on a physical iPhone 14 Pro (Terminus PR #37); not run with Cyanide. RemoteCall target added from the exact kernelcache; not hardware-tested.",
+  "templates_validated": true,
+  "remotecall": "KRWDuoRemoteCallTarget24B119A16Pro"
 }
