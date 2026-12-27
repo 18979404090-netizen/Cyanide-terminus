@@ -131,9 +131,12 @@ Existing A13 24B156 12,3/5 now select the complete `24B156A13Pro` target;
 references use `0xefc`, so this field needs hardware confirmation. The A13
 rcfinder values were low-confidence on some kernels.
 
-The SE 2 (`iPhone12,8`) 24A446 profile was corrected from its exact kernelcache:
-the three data bases move down by `0x8000` and the ANE planes are `237/238` and
-`93/94`. It now selects the exact-build `24A446A13_8` target and is admitted.
+The iPhone 11, 11 Pro, 11 Pro Max and SE 2 on 24A446 are **not admitted**.
+`tests/terminus-profiles` fails for all four: the 11 family has no exact-write
+template and the wrong zero template hash, and the SE 2's planes 93/94 need the
+two-map zero and read values its row does not have. Their RemoteCall targets
+also put `thread_mach_exc_type` at `0xefc`, past the end of the `0x5d0` thread;
+the other A13 builds use `0x3ac`.
 
 Still blocked: the beta-only iPhone 14 Pro Max (`iPhone15,3`) `24B5089g` build,
 for which no firmware/kernelcache or thread/task layout is available in this

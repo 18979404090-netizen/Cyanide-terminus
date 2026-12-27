@@ -3,6 +3,8 @@
 import hashlib, pathlib, re, sys
 SRC = pathlib.Path(__file__).resolve().parents[2] / "Cyanide" / "terminus"
 text = (SRC / "sources/krw/target_profile.m").read_text()
+# Known broken; tests/ios27-layouts checks that Cyanide does not admit them.
+BLOCKED = {"iphone12,1-24A446", "iphone12,3-24A446", "iphone12,5-24A446", "iphone12,8-24A446"}
 bad = 0
 for block in re.split(r"(?=\.identifier = \")", text)[1:]:
     name = re.match(r'\.identifier = "([^"]+)', block)[1]
@@ -21,6 +23,8 @@ for block in re.split(r"(?=\.identifier = \")", text)[1:]:
         data = file.read_bytes()
         if (len(data), hashlib.sha256(data).hexdigest()) != (int(get(kind + "TemplateSize")), get(kind + "TemplateSHA256")):
             wrong.append(f"{file.name} size or hash")
+    if wrong and name in BLOCKED:
+        print("skip", name, "not admitted:", ", ".join(wrong)); continue
     bad += bool(wrong)
     print("FAIL" if wrong else "ok  ", name, ", ".join(wrong))
 sys.exit(bool(bad))
