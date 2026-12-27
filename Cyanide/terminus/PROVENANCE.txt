@@ -11,6 +11,7 @@ Modified in Cyanide (sources/):
 - krw/krw.m: an exact 0x1a0-byte CYANIDE_VM_STATISTICS64 shim, so the tree
   builds with the iOS 26.2 SDK; small-value writes on A13; the 24A94232 kernelcache; bulk session,
   pointer-tag and per-device model-load changes.
+- krw/krw_api.m: exact writes no longer use the stable socket carrier.
 - krw/target_profile.h, krw/target_profile.m: more device profiles, mostly from
   Terminus pull requests, and a per-profile caller procedure plane (PR #27).
   Each profile's comment names its source.
