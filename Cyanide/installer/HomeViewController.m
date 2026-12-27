@@ -7,6 +7,7 @@
 #import "../Localization/CyanideLanguage.h"
 #import "SourcesViewController.h"
 #import "../SettingsViewController.h"
+#import "../ios27_availability.h"
 #import "../tweaks/RepoTweaks.h"
 #import "../tweaks/remote_objc.h"
 #import "../LogTextView.h"
@@ -482,12 +483,18 @@ static const BOOL kHomeToolsAvailable = NO;
 // A Tools row. While the tools are off it is dimmed, says so and ignores taps.
 - (UIView *)toolButton:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color sel:(SEL)sel
 {
+    return [self button:title sub:sub icon:iconName color:color sel:sel available:kHomeToolsAvailable];
+}
+
+- (UIView *)button:(NSString *)title sub:(NSString *)sub icon:(NSString *)iconName color:(UIColor *)color
+               sel:(SEL)sel available:(BOOL)available
+{
     UIView *row = [self bigActionButton:title
-                                    sub:kHomeToolsAvailable ? sub : @"Not yet available"
+                                    sub:available ? sub : @"Not yet available"
                                    icon:iconName
-                                  color:kHomeToolsAvailable ? color : UIColor.systemGrayColor
+                                  color:available ? color : UIColor.systemGrayColor
                                     sel:sel];
-    if (!kHomeToolsAvailable) {
+    if (!available) {
         row.alpha = 0.55;
         for (UIView *v in row.subviews) {
             if ([v isKindOfClass:UIButton.class]) ((UIButton *)v).enabled = NO;
@@ -505,11 +512,12 @@ static const BOOL kHomeToolsAvailable = NO;
 
     [s addArrangedSubview:[self sectionHeader:@"Get Started"]];
 
-    [s addArrangedSubview:[self bigActionButton:@"Open QuickLoader"
-                                          sub:@"Run a local .js tweak file"
-                                         icon:@"bolt.fill"
-                                        color:UIColor.systemOrangeColor
-                                          sel:@selector(openQuickLoader)]];
+    [s addArrangedSubview:[self button:@"Open QuickLoader"
+                                   sub:@"Run a local .js tweak file"
+                                  icon:@"bolt.fill"
+                                 color:UIColor.systemOrangeColor
+                                   sel:@selector(openQuickLoader)
+                             available:!ios27_unavailable_key(kSettingsQuickLoaderEnabled)]];
     if (repotweaks_sources_enabled()) {
         [s addArrangedSubview:[self bigActionButton:@"Add a Source"
                                               sub:@"Browse and install JS tweaks from repos"

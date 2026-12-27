@@ -4,6 +4,7 @@
 //
 
 #import "SettingsViewController.h"
+#import "ios27_availability.h"
 #import "MobileGestaltViewController.h"
 #import "TendiesViewController.h"
 #import "FileBrowserViewController.h"
@@ -4511,6 +4512,7 @@ static void settings_set_run_only_keys(NSSet<NSString *> *keys)
 static BOOL settings_enabled_tweak_should_run(NSUserDefaults *d, NSString *key, BOOL pendingOnly)
 {
     if (![d boolForKey:key]) return NO;
+    if (ios27_unavailable_key(key)) return NO;   // still on from before it was disabled
     NSSet<NSString *> *onlyKeys = pendingOnly ? settings_run_only_keys() : nil;
     if (onlyKeys) return [onlyKeys containsObject:key];
     return !pendingOnly || settings_tweak_needs_apply(key);
@@ -4732,6 +4734,12 @@ void settings_power_action_async(BOOL reboot, UIViewController *host,
         void (^finish)(BOOL, NSString *) = ^(BOOL ok, NSString *message) {
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(ok, message); });
         };
+        NSString *unavailable = reboot ? ios27_unavailable_tool(@"reboot") : nil;
+        if (unavailable) {
+            log_user("[REBOOT] %s\n", unavailable.UTF8String);
+            finish(NO, unavailable);
+            return;
+        }
         if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
             log_user("%s Another action is still running. Try again in a moment.\n",
                      reboot ? "[REBOOT]" : "[RESPRING]");
@@ -4800,6 +4808,11 @@ void settings_carplay_unlock_async(SettingsProgressBlock progress,
     };
     if (!settings_device_supported()) {
         finish(NO, settings_unsupported_message());
+        return;
+    }
+    NSString *unavailable = ios27_unavailable_key(kSettingsCarPlayWithoutSiriEnabled);
+    if (unavailable) {
+        finish(NO, unavailable);
         return;
     }
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
@@ -6047,6 +6060,7 @@ static void settings_run_nano_seed_action(void)
 
 static void settings_start_statbar_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsStatBarEnabled)) return;
     if (!settings_device_supported()) return;
     if (settings_cleanup_in_progress()) return;
 
@@ -6361,6 +6375,7 @@ static void settings_apply_statbar_once_async(const char *reason)
 
 static void settings_start_nsbar_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsNSBarEnabled)) return;
     if (!settings_device_supported() || settings_cleanup_in_progress()) return;
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     if (![d boolForKey:kSettingsNSBarEnabled] || !g_springboard_rc_ready) return;
@@ -6457,6 +6472,7 @@ static void settings_apply_nsbar_once_async(const char *reason)
 
 static void settings_start_nicebarlite_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsNiceBarLiteEnabled)) return;
     if (!settings_device_supported() || settings_cleanup_in_progress()) return;
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     if (![d boolForKey:kSettingsNiceBarLiteEnabled] || !g_springboard_rc_ready) return;
@@ -6561,6 +6577,7 @@ static BOOL settings_livewp_should_play(void)
 
 static void settings_start_livewp_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsLiveWPEnabled)) return;
     if (!settings_device_supported() || settings_cleanup_in_progress()) return;
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     if (![d boolForKey:kSettingsLiveWPEnabled] || !g_springboard_rc_ready) return;
@@ -6645,6 +6662,7 @@ static void settings_resume_livewp_after_wake_async(const char *reason)
 
 static void settings_start_axonlite_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsAxonLiteEnabled)) return;
     if (!settings_device_supported()) return;
     if (settings_cleanup_in_progress()) return;
 
@@ -6788,6 +6806,7 @@ static void settings_start_axonlite_live_loop(void)
 
 static void settings_start_themer_live_loop(void)
 {
+    if (ios27_unavailable_key(kSettingsThemerEnabled)) return;
     if (!settings_device_supported()) return;
     if (settings_cleanup_in_progress()) return;
 
@@ -7666,6 +7685,11 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
                 if (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) < g_activation_settle_until_ns ||
                     g_app_in_background || settings_cleanup_in_progress()) {
                     message = @"Cyanide was busy — try again in a moment.";
+                    return;
+                }
+                if (ios27_unavailable_section(SectionLocationSim)) {
+                    // No session in Preferences on iOS 27.
+                    message = @"Location Services did not change. Check the log.";
                     return;
                 }
                 // Fallback: Preferences, only if it's already running (see
@@ -9995,14 +10019,16 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                                     !g_terminusSelfTestConsumed;
             BOOL runPowercuff = settings_enabled_tweak_should_run(d, kSettingsPowercuffEnabled, pendingOnly);
             // Removed after it was applied: put thermalmonitord back to "off".
-            BOOL resetPowercuff = !runPowercuff && ![d boolForKey:kSettingsPowercuffEnabled] &&
+            BOOL resetPowercuff = !runPowercuff && !ios27_unavailable_key(kSettingsPowercuffEnabled) &&
+                                  ![d boolForKey:kSettingsPowercuffEnabled] &&
                                   [d stringForKey:kSettingsPowercuffAppliedLevel].length > 0;
             // CarPlay without Siri is a manual tool: it patches the running
             // CarPlay process (it starts for each connection) only in a run
             // scoped to it (Settings button, Control Center, Shortcuts, link).
             // Full Runs and the installer queue leave it out.
             NSSet<NSString *> *carPlayOnlyKeys = pendingOnly ? settings_run_only_keys() : nil;
-            BOOL runCarPlaySiri = [carPlayOnlyKeys containsObject:kSettingsCarPlayWithoutSiriEnabled];
+            BOOL runCarPlaySiri = [carPlayOnlyKeys containsObject:kSettingsCarPlayWithoutSiriEnabled] &&
+                                  !ios27_unavailable_key(kSettingsCarPlayWithoutSiriEnabled);
             BOOL forceSpringBoardRefresh = (runPowercuff || runCarPlaySiri) &&
                                            settings_has_persistent_springboard_remote_call_user();
             BOOL springBoardPendingOnly = pendingOnly && !forceSpringBoardRefresh;
@@ -16265,6 +16291,7 @@ static const BOOL kKernelToolsVerifiedOnMTE = NO;
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
     if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
+    if (ios27_unavailable_tool(row[@"custom"])) return NO;   // shown, but disabled
     static NSSet<NSString *> *tools;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -16645,8 +16672,40 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 
 #pragma mark - Cells
 
+// Why a root row can't be opened on this iOS, or nil.
+static NSString *settings_bundle_row_unavailable(NSDictionary *row)
+{
+    if ([row[@"mg"] boolValue]) return ios27_unavailable_tool(@"mobilegestalt");
+    if ([row[@"tendies"] boolValue]) return ios27_unavailable_tool(@"tendies");
+    if (row[@"lara"]) return ios27_unavailable_tool([NSString stringWithFormat:@"lara.%@", row[@"lara"]]);
+    if (row[@"custom"]) return ios27_unavailable_tool(row[@"custom"]);
+    return ios27_unavailable_section([row[@"section"] integerValue]);
+}
+
+- (UITableViewCell *)buildUnavailableCellWithRow:(NSDictionary *)row reason:(NSString *)reason tableView:(UITableView *)tableView
+{
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"unavailable"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"unavailable"];
+    }
+    cell.imageView.image = [SettingsViewController iconBadgeWithSymbol:row[@"icon"] color:[UIColor systemGrayColor] size:29.0];
+    cell.textLabel.text = row[@"title"];
+    cell.textLabel.font = [UIFont systemFontOfSize:17.0];
+    cell.textLabel.textColor = UIColor.tertiaryLabelColor;
+    cell.detailTextLabel.text = reason;
+    cell.detailTextLabel.numberOfLines = 0;
+    cell.detailTextLabel.font = [UIFont systemFontOfSize:13.0];
+    cell.detailTextLabel.textColor = UIColor.tertiaryLabelColor;
+    cell.accessoryType = UITableViewCellAccessoryNone;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone;
+    cell.userInteractionEnabled = NO;
+    return cell;
+}
+
 - (UITableViewCell *)buildBundleCellWithRow:(NSDictionary *)row tableView:(UITableView *)tableView
 {
+    NSString *unavailable = settings_bundle_row_unavailable(row);
+    if (unavailable) return [self buildUnavailableCellWithRow:row reason:unavailable tableView:tableView];
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"bundle"];
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"bundle"];
@@ -19040,6 +19099,11 @@ void cyanide_present_contact(UIViewController *host)
             symbol = @"power.circle.fill";
             color  = UIColor.systemPurpleColor;
             cell.textLabel.text = running ? @"Preparing…" : @"Reboot";
+            NSString *unavailable = ios27_unavailable_tool(@"reboot");
+            if (unavailable) {
+                rowEnabled = NO;
+                cell.detailTextLabel.text = unavailable;
+            }
             if (running) {
                 UIActivityIndicatorView *spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
                 spin.color = color;
