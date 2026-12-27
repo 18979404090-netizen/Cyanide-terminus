@@ -160,6 +160,10 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone14,5` (iPhone 13) / 24A446 has the same kernelcache as the 13 Pro
+  (`d99b7719…`), while `iPhone14,4` (13 mini) has its own (`8998bb19…`).
+  rcfinder on the 13 mini returns the same A15 thread/task layout and PID hash
+  `0xfffffff00adb41f8`, so both use `24A446H18Phone14`; no allproc/policy.
 - `iPhone13,1` / `iPhone13,4` (iPhone 12 mini / 12 Pro Max) also share the
   exact 24A446 kernelcache with `iPhone13,2`/`13,3`, so all four A14 iPhone 12
   variants use the one `24A446Phone12` target and target profile geometry.

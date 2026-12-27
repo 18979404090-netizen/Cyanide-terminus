@@ -395,7 +395,9 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
          * iPhone 13 Pro Max (iPhone14,3): identical 24A446 kernelcache, same
          * offsets; not run on that phone. */
         } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone14,2") ||
-                    KRWDuoSystemValueEquals("hw.machine", "iPhone14,3")) &&
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone14,3") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone14,4") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone14,5")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18Phone14;
         } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone14,7") ||
