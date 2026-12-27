@@ -5,7 +5,7 @@ The Terminus backend in Cyanide is gated by exact machine/build rows in
 
 | Device | iOS | Build | Status |
 | --- | --- | --- | --- |
-| iPhone 11 / 11 Pro / SE (2nd gen) | 27.2.1 | `24B156` | iPhone 11 Pro: Terminus KRW, kernel-header read, bulk session, and fast SpringBoard lookup validated. RemoteCall init is being ported to the Terminus H12 max/exact carriers; the latest build is awaiting a clean on-device run. `iPhone12,1` / `iPhone12,8` use the same A13 offsets and have allproc anchors, but have not been run in Cyanide. |
+| iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd gen) | 27.2.1 | `24B156` | iPhone 11 Pro: Terminus KRW, kernel-header read, bulk session, and fast SpringBoard lookup validated. RemoteCall init is being ported to the Terminus H12 max/exact carriers; the latest build is awaiting a clean on-device run. `iPhone12,1` / `iPhone12,8` use the same A13 offsets and have allproc anchors, but have not been run in Cyanide. |
 | iPhone 17 Pro Max (`iPhone18,2`) | 27.0.1 | `24A446` | Candidate, not yet runtime-validated in Cyanide |
 
 ## Build
@@ -156,6 +156,15 @@ Notes:
   of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
   this build used a one-map zero and direct exact writes, which do not fit this
   ANE driver.
+- `iPhone17,4` (16 Plus) / 24A446 has the same kernelcache sha256 as
+  `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
+  row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
+  on an iPhone 16 Plus yet.
+- `iPhone12,5` (11 Pro Max) / 24B156 shares the exact IPSW and kernelcache with
+  `iPhone12,3` (sha256 `5f5e7db8…268584`), so it reuses the A13 row, the A13
+  allproc anchor and `KRWDuoRemoteCallTarget24B156A13`. Not run on an 11 Pro Max
+  yet; like the other A13 rows, the SpringBoard tweak layer is still in
+  progress.
 - `iPhone15,2` and `iPhone15,3` / 24A446 share one kernelcache (sha256
   `21a5fb87…271abb`). Its kernel and `AppleH11ANEInterface` have the same
   LC_UUID as the `iPhone15,4`'s (sha256 `b508b34e…0071b2`), so the struct

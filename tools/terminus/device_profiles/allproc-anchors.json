@@ -11,6 +11,10 @@
       "allproc": "0xfffffff00ad68200",
       "source": "XPF on the exact iPhone12,3/iPhone12,5 27.2.1 24B156 kernelcache"
     },
+    "iphone12,5-24B156": {
+      "allproc": "0xfffffff00ad68200",
+      "source": "Shared with iPhone12,3 / 24B156 (same IPSW and kernelcache, sha256 5f5e7db89f2a73b796f1793c44b692fce8f3f97e875253dc35daf5760f268584)"
+    },
     "iphone12,8-24B156": {
       "allproc": "0xfffffff00acc0200",
       "source": "Upstream Terminus demo rc_compat.m (runtime-resolved on iPhone12,8)"
@@ -46,6 +50,10 @@
     "iphone17,3-24A446": {
       "allproc": "0xfffffff00b790280",
       "source": "Shared with iPhone17,1 / 24A446 (identical kernelcache, sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95)"
+    },
+    "iphone17,4-24A446": {
+      "allproc": "0xfffffff00b790280",
+      "source": "Shared with iPhone17,1 / iPhone17,2 / 24A446 (identical kernelcache, sha256 fa07057bf34f33af1ec26681ad0c87c13e5aaa548a300740eddb0e92876e5f95)"
     },
     "iphone15,4-24A446": {
       "allproc": "0xfffffff00af58180",
