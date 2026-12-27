@@ -5,6 +5,7 @@
 #import "darksword_tweaks.h"
 #import "remote_objc.h"
 #import "../TaskRop/RemoteCall.h"
+#import "../kexploit/terminus_backend.h"
 #import <Foundation/Foundation.h>
 #import <stdio.h>
 #import <string.h>
@@ -20,6 +21,18 @@
 static int ds_ios_major_version(void)
 {
     return (int)[[NSProcessInfo processInfo] operatingSystemVersion].majorVersion;
+}
+
+// The A13/24B156 App Library path is remote-call bound (the measured run spent
+// 210 s and 74 remote calls in it). There the SpringBoardHome selectors below
+// are verified to exist, and the plural trailing-controller setters are absent,
+// so skip the per-selector respondsToSelector: probes. Other iOS 27 targets keep
+// the original guarded path.
+static bool ds_use_applib_a13_fastpath(void)
+{
+    if (ds_ios_major_version() < 27) return false;
+    return terminus_backend_target_supported() &&
+           !terminus_backend_launchd_remote_call_supported();
 }
 
 #pragma mark - Undo journal
@@ -347,6 +360,16 @@ static bool ds_set_trailing_controllers(uint64_t obj, uint64_t value, const char
 {
     if (!r_is_objc_ptr(obj)) return false;
 
+    if (ds_use_applib_a13_fastpath()) {
+        uint64_t cls = ds_object_class(obj);
+        bool ok = ds_poke_pointer_ivar(obj, cls,
+                                       "_trailingCustomViewControllers", value);
+        if (ok) {
+            printf("[DST:APPLIB] %s via _trailingCustomViewControllers\n", tag);
+        }
+        return ok;
+    }
+
     const char *setters[] = {
         "setTrailingCustomViewControllers:",
         "_setTrailingCustomViewControllers:",
@@ -607,6 +630,24 @@ static void ds_refresh_root_folder_after_app_library_change(uint64_t rootFC, uin
 {
     printf("[DST:APPLIB] marking root folder views dirty\n");
 
+    if (ds_use_applib_a13_fastpath()) {
+        // One setNeedsLayout on the root folder controller's view. The old path
+        // messaged currentIconListView, rootFolderView and the controller view
+        // separately, each behind a respondsToSelector: probe; on A13 that was
+        // ~54 s. The controller view is the top of the hierarchy and cascades.
+        uint64_t view = r_is_objc_ptr(rootFC)
+            ? r_msg2(rootFC, "view", 0, 0, 0, 0) : 0;
+        if (!r_is_objc_ptr(view)) view = rootView;
+        if (r_is_objc_ptr(view)) {
+            uint64_t sel = r_sel("setNeedsLayout");
+            if (sel) r_perform_main(view, sel, 0, false);
+            printf("[DST]   %s setNeedsLayout\n",
+                   view == rootView ? "rootFolderView"
+                                    : "rootFolderController.view");
+        }
+        return;
+    }
+
     if (r_is_objc_ptr(rootFC) &&
         r_responds(rootFC, "currentIconListView")) {
         uint64_t currentList = r_msg2(rootFC, "currentIconListView", 0, 0, 0, 0);
@@ -626,16 +667,21 @@ bool darksword_tweak_disable_app_library_in_session(void)
     darksword_journal_begin(DSTweakAppLibrary);
     printf("[DST:APPLIB] disabling app library\n");
 
+    bool a13Fast = ds_use_applib_a13_fastpath();
+
     uint64_t clsIC = r_class("SBIconController");
     uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
-    uint64_t mgr = ds_try_msg0(ctrl, "iconManager");
-    uint64_t rootFC = ds_try_msg0(mgr, "rootFolderController");
+    uint64_t mgr = a13Fast ? r_msg2(ctrl, "iconManager", 0, 0, 0, 0)
+                           : ds_try_msg0(ctrl, "iconManager");
+    uint64_t rootFC = a13Fast ? r_msg2(mgr, "rootFolderController", 0, 0, 0, 0)
+                              : ds_try_msg0(mgr, "rootFolderController");
     if (!r_is_objc_ptr(rootFC)) {
         printf("[DST:APPLIB] rootFolderController nil\n");
         return false;
     }
 
-    uint64_t rootView = ds_try_msg0(rootFC, "rootFolderView");
+    uint64_t rootView = a13Fast ? r_msg2(rootFC, "rootFolderView", 0, 0, 0, 0)
+                                : ds_try_msg0(rootFC, "rootFolderView");
     if (!r_is_objc_ptr(rootView)) {
         printf("[DST:APPLIB] rootFolderView nil\n");
     }
