@@ -11055,6 +11055,11 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
                       (int)springBoardPID);
                 springBoardPID = -1;
                 operationError = nil;
+                if (!selfProc &&
+                    !RCResolveProcByPID(selfPID, info.kernelSlide,
+                                        &selfProc, &operationError)) {
+                    goto cleanup;
+                }
                 if (!RCResolveProcByName("SpringBoard", info.kernelSlide,
                                          selfProc, &targetProc,
                                          &springBoardPID, &operationError)) {
@@ -11064,6 +11069,13 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
         }
     }
     if (springBoardPID <= 1) {
+        // A stale PID hint can fail the pair/target lookup and clear
+        // springBoardPID; make sure selfProc is resolved before the name walk.
+        if (!selfProc &&
+            !RCResolveProcByPID(selfPID, info.kernelSlide,
+                                &selfProc, &operationError)) {
+            goto cleanup;
+        }
         if (!RCResolveProcByName("SpringBoard", info.kernelSlide,
                                  selfProc,
                                  &targetProc, &springBoardPID,
