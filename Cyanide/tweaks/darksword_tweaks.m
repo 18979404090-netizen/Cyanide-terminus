@@ -1146,7 +1146,10 @@ static bool ds_set_view_frame_to_bounds(uint64_t view, uint64_t parent)
                     &bounds, sizeof(bounds),
                     NULL, 0, NULL, 0, NULL, 0);
     // -setFrame: returns void: only the dispatch status says it ran.
-    return r_last_main_ok();
+    if (!r_last_main_ok()) return false;
+    if (bounds.width < 1.0 || bounds.height < 1.0)
+        printf("[DST:LOCK] parent 0x%llx has no size yet\n", parent);
+    return true;
 }
 
 // After a main-thread call whose completion is unknown: is gr attached to
@@ -1540,6 +1543,67 @@ bool darksword_tweak_double_tap_to_lock_in_session(void)
 
     printf("[DST:LOCK] result=%d\n", ok);
     return ok;
+}
+
+static bool ds_read_rect(uint64_t view, const char *sel, DSTCGRect *out)
+{
+    return r_msg2_main_struct_ret(view, sel, out, sizeof(*out),
+                                  NULL, 0, NULL, 0, NULL, 0, NULL, 0);
+}
+
+static bool ds_rect_near(const DSTCGRect *a, const DSTCGRect *b)
+{
+    return fabs(a->x - b->x) < 1.0 && fabs(a->y - b->y) < 1.0 &&
+           fabs(a->width - b->width) < 1.0 && fabs(a->height - b->height) < 1.0;
+}
+
+// Give every Home Screen catcher its page's size again. On iOS 27 they were
+// all 0x0 after the layout steps, so no tap could reach them. Run this last.
+// Returns true when every catcher found covers its page.
+bool darksword_tweak_double_tap_refit_in_session(void)
+{
+    uint64_t catcherAssocKey = r_sel("darkswordDoubleTapLockCatcher");
+    uint64_t clsIC = r_class("SBIconController");
+    uint64_t ctrl = r_is_objc_ptr(clsIC) ? r_msg2(clsIC, "sharedInstance", 0, 0, 0, 0) : 0;
+    uint64_t rootFC = ds_try_msg0(ds_try_msg0(ctrl, "iconManager"), "rootFolderController");
+    if (!catcherAssocKey || !r_is_objc_ptr(rootFC) ||
+        !r_responds(rootFC, "iconListViewCount") || !r_responds(rootFC, "iconListViewAtIndex:")) {
+        printf("[DST:LOCK] refit: Home Screen pages not reachable\n");
+        return false;
+    }
+    uint64_t count = r_msg2_main(rootFC, "iconListViewCount", 0, 0, 0, 0);
+    if (!r_last_main_ok()) {
+        printf("[DST:LOCK] refit: page count not readable\n");
+        return false;
+    }
+    if (count > 32) count = 32;
+
+    int fine = 0, refitted = 0, failed = 0;
+    for (uint64_t i = 0; i < count; i++) {
+        uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
+        if (!r_is_objc_ptr(list)) continue;
+        uint64_t catcher = r_dlsym_call(R_TIMEOUT, "objc_getAssociatedObject",
+                                        list, catcherAssocKey, 0, 0, 0, 0, 0, 0);
+        if (!r_is_objc_ptr(catcher)) continue;
+
+        DSTCGRect bounds = {0}, was = {0}, now = {0};
+        if (!ds_read_rect(list, "bounds", &bounds) || !ds_read_rect(catcher, "frame", &was)) {
+            printf("[DST:LOCK] refit page[%llu]: size not readable\n", i);
+            failed++;
+            continue;
+        }
+        if (ds_rect_near(&was, &bounds)) { fine++; continue; }
+        r_msg2_main_raw(catcher, "setFrame:", &bounds, sizeof(bounds),
+                        NULL, 0, NULL, 0, NULL, 0);
+        // The read-back decides, not the setter's reply.
+        bool ok = ds_read_rect(catcher, "frame", &now) && ds_rect_near(&now, &bounds);
+        printf("[DST:LOCK] refit page[%llu]: %.0fx%.0f -> %.0fx%.0f of %.0fx%.0f%s\n", i,
+               was.width, was.height, now.width, now.height, bounds.width, bounds.height,
+               ok ? "" : " (NOT verified)");
+        if (ok) refitted++; else failed++;
+    }
+    printf("[DST:LOCK] refit: fine=%d refitted=%d failed=%d\n", fine, refitted, failed);
+    return failed == 0 && fine + refitted > 0;
 }
 
 // ---- Double tap to lock: read-only check ----

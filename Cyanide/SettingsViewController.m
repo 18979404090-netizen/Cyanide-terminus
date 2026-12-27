@@ -11116,8 +11116,11 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
 
                     // After the layout steps, which rebuild the pages' icons.
                     if ([d boolForKey:kSettingsDSDoubleTapToLock] &&
-                        settings_tweak_is_applied(kSettingsDSDoubleTapToLock))
+                        settings_tweak_is_applied(kSettingsDSDoubleTapToLock)) {
+                        if (!darksword_tweak_double_tap_refit_in_session())
+                            log_user("[WARN] Double-Tap to Lock may not work on every Home Screen page.\n");
                         darksword_tweak_double_tap_check_in_session("after this run");
+                    }
                 }
 
                 if (runStatBar) {
