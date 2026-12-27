@@ -3432,39 +3432,6 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
         return YES;
     }
 
-    if (TerminusDuoRemoteCallSupported()) {
-        if (g_springboard_connect_progress) g_springboard_connect_progress();
-        log_user("[SESSION] Opening Duo SpringBoard session...\n");
-        NSString *duoError = nil;
-        // The Duo general session has its own logger; without passing one through
-        // here its RC DUO lines only go to stderr and never reach live.log. Wire
-        // the Verbose logging toggle to the session logger so channel-opening
-        // diagnostics are visible in the shareable log.
-        const bool verboseDuo = [[NSUserDefaults standardUserDefaults]
-                                 boolForKey:kSettingsVerboseLoggingEnabled];
-        BOOL started = NO;
-        if (verboseDuo) {
-            started = TerminusDuoGeneralSessionStartWithLogger(
-                ^(NSString *line) {
-                    if (line.length) log_user("%s\n", line.UTF8String);
-                }, &duoError);
-        } else {
-            started = TerminusDuoGeneralSessionStart(&duoError);
-        }
-        if (started) {
-            g_springboard_rc_ready = 1;
-            g_springboard_session_seen = 1;
-            g_springboard_sandbox_escaped = 0;
-            settings_notify_remote_call_state_changed();
-            log_user("[SESSION] Duo SpringBoard session opened (pid=%d)\n",
-                     remote_call_current_pid());
-            return YES;
-        }
-        log_user("[SESSION] Duo SpringBoard session failed: %s\n",
-                 duoError.UTF8String ?: "unknown");
-        return NO;
-    }
-
     // Round 35: a FRESH hijack must wait out the activation settle window. Arming
     // (set_exception_ports → AMFI global entitlement lock) while runningboardd /
     // PerfPowerServices run task_policy_set on our task at launch/activation is
@@ -3528,6 +3495,39 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
         }
         printf("[SETTINGS] activation settle window elapsed — proceeding with "
                "SpringBoard hijack\n");
+    }
+
+    if (TerminusDuoRemoteCallSupported()) {
+        if (g_springboard_connect_progress) g_springboard_connect_progress();
+        log_user("[SESSION] Opening Duo SpringBoard session...\n");
+        NSString *duoError = nil;
+        // The Duo general session has its own logger; without passing one through
+        // here its RC DUO lines only go to stderr and never reach live.log. Wire
+        // the Verbose logging toggle to the session logger so channel-opening
+        // diagnostics are visible in the shareable log.
+        const bool verboseDuo = [[NSUserDefaults standardUserDefaults]
+                                 boolForKey:kSettingsVerboseLoggingEnabled];
+        BOOL started = NO;
+        if (verboseDuo) {
+            started = TerminusDuoGeneralSessionStartWithLogger(
+                ^(NSString *line) {
+                    if (line.length) log_user("%s\n", line.UTF8String);
+                }, &duoError);
+        } else {
+            started = TerminusDuoGeneralSessionStart(&duoError);
+        }
+        if (started) {
+            g_springboard_rc_ready = 1;
+            g_springboard_session_seen = 1;
+            g_springboard_sandbox_escaped = 0;
+            settings_notify_remote_call_state_changed();
+            log_user("[SESSION] Duo SpringBoard session opened (pid=%d)\n",
+                     remote_call_current_pid());
+            return YES;
+        }
+        log_user("[SESSION] Duo SpringBoard session failed: %s\n",
+                 duoError.UTF8String ?: "unknown");
+        return NO;
     }
 
     if (g_springboard_connect_progress) g_springboard_connect_progress();
