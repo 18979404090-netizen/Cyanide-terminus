@@ -160,6 +160,10 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone19,7` (18 Pro Max non-US) / 24A446 has the same kernelcache sha256
+  as `iPhone19,2` (`dec73956…b3e13`), so it reuses the 18 Pro row and the
+  shared `KRWDuoRemoteCallTarget24A446` RemoteCall target. Not run on this
+  phone yet.
 - `iPhone15,5` (15 Plus) / 24A446 has the same kernelcache sha256 as
   `iPhone15,4` (`b508b34e…0071b2`), so it reuses the iPhone 15 row and
   `KRWDuoRemoteCallTarget24A446Phone15`. Not run on an iPhone 15 Plus yet.
