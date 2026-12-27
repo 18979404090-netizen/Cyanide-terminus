@@ -20,6 +20,15 @@
       "tintColor": "#02D7E0",
       "versions": [
         {
+          "version": "2.0.1",
+          "buildVersion": "2000001",
+          "date": "2026-12-27",
+          "size": 7720342,
+          "downloadURL": "https://github.com/kolbicz/Cyanide-terminus/releases/download/beta-2/Cyanide-2.0.1-beta2.ipa",
+          "localizedDescription": "Cyanide Terminus Beta 2: safer long tweak runs on iOS 27, Double-Tap to Lock works on every Home Screen page again, and more iPhones can be tried. Confirmed only on iPhone 17 Pro Max with iOS 27.0.1 (24A446). Still an early beta: a tweak run can crash or restart your iPhone.",
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.0.0",
           "buildVersion": "2000000",
           "date": "2026-12-26",
