@@ -24,7 +24,8 @@ Moved from demo/app/remotecall/ to sources/krw/ and modified:
 - duo_milestone.m: the dummy thread is hidden from CPU accounting while its mutex
   is held, so power monitoring cannot deadlock with it.
 - duo_worker_io.m: time limits and stall handling.
-- offsets_24a94425.h: more devices.
+- offsets_24a94425.h: more devices. The iPhone Air addresses for 24A446 are from
+  https://github.com/Cheese333334/terminus-iphone-air (GPL-3.0).
 Moved without changes: duo_worker_io.h
 
 Added to resources/:

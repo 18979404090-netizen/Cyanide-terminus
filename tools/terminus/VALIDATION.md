@@ -124,6 +124,7 @@ Terminus Offset Probe.
 | iPhone 15 Pro (`iPhone16,1`) | 27.0.1 | `24A446` | yes (shares the `iPhone16,2` block and kernelcache) | PR #33 | KRW proof + animated SpringBoard overlay, `getpid=37`, exact restore |
 | iPhone 17 (`iPhone18,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone18,2` block and kernelcache) | Cyanide PR #16 | KRW probe passed on the phone (`capabilities=0xbff`); no SpringBoard run reported |
 | iPhone 17 (`iPhone18,3`) | 27.2.1 | `24B156` | yes (own block) | PR #34 | KRW proof + SpringBoard overlay on two boots |
+| iPhone Air (`iPhone18,4`) | 27.0.1 | `24A446` | yes (own block) | PR #48, Cheese333334/terminus-iphone-air | KRW proof and SpringBoard demo on the phone, outside Cyanide |
 | iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | yes (own block) | PR #38, Fluidity PR #4 | KRW proof and SpringBoard animation changes in Fluidity on the phone |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
@@ -137,7 +138,7 @@ Notes:
   sha256 `71d3232a…feea6f243`). Its only device-specific change is a larger
   KASLR squeeze headroom (1536 MiB), because the 15 Pro jetsams earlier than
   the Pro Max during the disclosure fill.
-- `iPhone18,4` takes its RemoteCall block from RomashkaTea/Fluidity PR #4.
+- `iPhone18,4` / `24B156` takes its RemoteCall block from RomashkaTea/Fluidity PR #4.
   `rcfinder`, ported from `iPhone18,3` / 24B156 on Apple's exact kernelcache
   (sha256 `d2847124…c359270`), gives the same globals and thread fields.
 - Both `iPhone15,2` rows carry a kernel-R/W profile but **no RemoteCall offset
