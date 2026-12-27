@@ -707,7 +707,13 @@ static BOOL RCKernelUsesMTE(void) {
  * for the object at 0xf9fffe1f51fb7220 is a "Kernel tag check fault" panic
  * (iPhone18,2, 2026-12-26).  Put the tag back after canonicalizing. */
 static uint64_t RCRestoreMTETag(uint64_t raw, uint64_t canonical) {
-    if (!canonical || !RCKernelUsesMTE() || (raw >> 60) != 0xf) {
+    if (!canonical || !RCKernelUsesMTE()) {
+        return canonical;
+    }
+    // Kernel-image pointers are below the MTE heap window; their top bits are
+    // PAC/signature, not an MTE tag. For heap pointers the allocation tag is
+    // bits 59:56 even when the pointer is PAC-signed (top nibble != 0xf).
+    if (canonical < 0xfffffe0100000000ULL) {
         return canonical;
     }
     return (canonical & ~kDuoTagMask) | (raw & kDuoTagMask);
@@ -835,7 +841,7 @@ static void RCDeriveProcTaskOffset(uint64_t proc) {
     const KRWDuoRemoteCallOffsets *o = &kKRWDuoRemoteCallOffsetsCurrent;
     uint64_t ro = 0, task = 0;
     NSError *roError = nil;
-    if (!RCRead64(proc + o->proc_ro, &ro, &roError, @"proc.p_proc_ro") ||
+    if (!RCReadPointer(proc + o->proc_ro, &ro, &roError, @"proc.p_proc_ro") ||
         !RCIsKernelPointer(ro)) {
         RCLog(gRCProcFindLogger,
               @"RC DUO PROC-FIND proc_task_derive ro_failed proc=0x%016llx ro=0x%016llx err=%@",
@@ -844,7 +850,7 @@ static void RCDeriveProcTaskOffset(uint64_t proc) {
         return;
     }
     NSError *taskError = nil;
-    if (!RCRead64(ro + 0x8, &task, &taskError, @"proc_ro.pr_task") ||
+    if (!RCReadPointer(ro + 0x8, &task, &taskError, @"proc_ro.pr_task") ||
         !RCIsKernelPointer(task) || task <= proc || task - proc > 0x10000) {
         RCLog(gRCProcFindLogger,
               @"RC DUO PROC-FIND proc_task_derive task_failed proc=0x%016llx ro=0x%016llx task=0x%016llx err=%@",

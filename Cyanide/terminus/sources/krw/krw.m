@@ -4179,6 +4179,51 @@ static void KSLideLogToContext(void *opaque, const char *message) {
                 cleanupError.localizedDescription] : @""]
                          code:84 error:error];
     }
+    // The H18 max carrier can touch the neighboring qword. When the primary
+    // cache data pointer sits there, it can lose its MTE tag and the frozen
+    // host_statistics64 copyout below faults in the kernel (Kernel tag check
+    // fault). Read the pointer back through the frozen ack cache (which never
+    // dereferences it) and put the original tagged/static pointer back before
+    // the host statistics call.
+    uint64_t pointerAfterFreeze = 0;
+    NSError *afterFreezeError = nil;
+    if (![self copyBulkReadAcknowledgedPointer:&pointerAfterFreeze
+                                        error:&afterFreezeError]) {
+        NSError *cleanupError = nil;
+        BOOL cleaned = [self endBulkReadSessionWithError:&cleanupError];
+        return [self fail:[NSString stringWithFormat:
+            @"bulk primary-cache pointer read after freeze failed: %@; cleanup=%@%@",
+            afterFreezeError.localizedDescription ?: @"unknown",
+            cleaned ? @"PASS" : @"FAIL",
+            cleanupError ? [NSString stringWithFormat:@" (%@)",
+                cleanupError.localizedDescription] : @""]
+                         code:84 error:error];
+    }
+    [self emit:[NSString stringWithFormat:
+        @"KBULK FREEZE_POINTER observed=%@ expected=%@",
+        Hex64(pointerAfterFreeze), Hex64(originalData)]];
+    if (pointerAfterFreeze != originalData) {
+        NSError *restoreError = nil;
+        BOOL restored = [self write64ExactAtAddress:primaryPointerField
+                                              value:originalData
+                                              error:&restoreError];
+        if (restored) {
+            restored = [self waitForBulkReadDataPointer:originalData
+                                                  phase:@"freeze-restore"
+                                                  error:&restoreError];
+        }
+        if (!restored) {
+            NSError *cleanupError = nil;
+            BOOL cleaned = [self endBulkReadSessionWithError:&cleanupError];
+            return [self fail:[NSString stringWithFormat:
+                @"bulk primary-cache pointer restore failed: %@; cleanup=%@%@",
+                restoreError.localizedDescription ?: @"unknown",
+                cleaned ? @"PASS" : @"FAIL",
+                cleanupError ? [NSString stringWithFormat:@" (%@)",
+                    cleanupError.localizedDescription] : @""]
+                             code:84 error:error];
+        }
+    }
     NSData *frozen = HostStatisticsCacheCopy(
         _profile->bulkReadFlavor, _profile->bulkReadCount, 1,
         &hostReturn, &hostCount);
