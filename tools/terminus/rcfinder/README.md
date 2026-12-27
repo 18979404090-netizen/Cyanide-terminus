@@ -20,10 +20,15 @@ kernelcache whose offsets Cyanide already ships**:
 3. Inside a pair, instructions are aligned by kind. An instruction that
    uses a field in the reference maps to one instruction in the new kernel,
    and its offset is read.
-4. Every reference site of a value votes. A site counts three times if the
-   same register also reaches another field of the same struct in that
-   function, so it very likely belongs to the struct. Globals (`allproc`,
-   the PID hash, the task policy) vote through every reference to them.
+4. Every reference site of a value votes. Some sites are **typed**: the
+   finder knows their base register really is that struct.
+   - Thread fields: the base register comes from `current_thread()`
+     (`mrs tpidr_el1`).
+   - Other structs: the same register reaches another rare field of the
+     same struct nearby.
+
+   With at least 3 typed sites, only they decide. Globals (`allproc`, the
+   PID hash, the task policy) vote through every reference to them.
 
 Reference values come straight from `offsets_24a94425.h`, so the finder
 always uses what Cyanide ships.
@@ -54,27 +59,42 @@ test the finder on two kernels that both have offsets.
 
 ## Reading the output
 
-Each line is a field and a comment:
+Each field gets a confidence level and its vote:
 
-- `score A/B (N typed)` is how the sites voted. A high share and many typed
-  sites mean the value is solid.
-- `WEAK, check by hand` means the sites disagree. Confirm the value in a
-  disassembler before you submit.
-- `inherit from reference, not derived yet` means the field isn't covered
-  yet (`pmap_*`, `thread_*`, `cpu_*`, `uthread_*`, `ipc_*`). It is copied
-  from the reference block and must be checked by hand.
+- **`solid`**: decided by 3 or more typed sites, at least 75% agreeing.
+- **`likely`**: untyped sites, at least 75% agreeing, and the value either
+  differs from the reference or is a small offset.
+- **`CHECK BY HAND`**: anything else. Confirm the value in a disassembler.
+  "repeats the reference" means the vote is the reference value with no
+  typed sites. Untyped sites are biased that way: unrelated structs with
+  the same offset rarely move between kernels, so a field that did move
+  can still look unchanged.
+- **`inherit from reference, not derived yet`**: not covered:
+  `thread_size`, `thread_zone_element_size`, `pmap_tte`, `ipc_entry_*`,
+  `thread_ro_owner` and `proc_list_next`. These are sizes or zero offsets,
+  not loads.
 
 ## What has been tested
 
-Run on iPhone18,2 / 24A446 (H18) and iPhone12,3 / 24B156 (A13) in both
-directions:
+iPhone18,2 / 24A446 (H18) and iPhone12,3 / 24B156 (A13), ported in both
+directions with `--expect`. Each direction checks 36 fields:
 
-- `allproc`, `proc_ro`, `proc_ro_ucred`, `proc_pid`, `proc_task`,
-  `task_threads`, `task_map` and `task_itk_space` came out correct both
-  ways.
-- `task_exc_guard` and `task_shared_region_slide` were wrong once each, and
-  were flagged WEAK both times.
-- `proc_name`: the finder maps `p_name` to `p_name` and `p_comm` to
+| Level | Match | Differ |
+| --- | --- | --- |
+| solid | 16 | 1 |
+| likely | 27 | 0 |
+| CHECK BY HAND | 7 | 21 |
+
+- **The one `solid` difference** is `thread_machine_user_state` on the A13:
+  nine `current_thread()` sites read +0x110 at the same code where the H18
+  reads +0x110, but the A13 block uses 0x108. In `machine_thread`, the
+  saved-state pointer and the context pointer sit side by side and point at
+  the same saved state, so both are probably valid. The A13 RemoteCall
+  works with 0x108.
+- **Hard fields:** `rop_pid`/`jop_pid`, `mach_exc_*`, `t_tro` and
+  `task_threads` move between these kernels and are mostly reached through
+  function arguments, not `current_thread()`. Expect `CHECK BY HAND` there.
+- **`proc_name`:** the finder maps `p_name` to `p_name` and `p_comm` to
   `p_comm`. It reports whichever the reference block uses. Cyanide needs
   `p_comm`, the 17-byte name; `p_name` is 0x11 after it. Note: the 24A94425
   and 24A446 blocks use 0x56d, which is `p_name`. On those kernels `p_comm`
