@@ -251,8 +251,11 @@ static BOOL UsesComposedExactWrite(const KRWTargetProfile *profile) {
 }
 
 static BOOL ProfileAcceptsCompletedModelLoad(const KRWTargetProfile *profile) {
+    // iPhone16,1 (15 Pro) shares the exact 24A446 kernelcache and H18 carrier
+    // with iPhone16,2 (15 Pro Max), so its model loads complete the same way.
     return profile && profile->machine &&
-        strcmp(profile->machine, "iPhone16,2") == 0;
+        (strcmp(profile->machine, "iPhone16,2") == 0 ||
+         strcmp(profile->machine, "iPhone16,1") == 0);
 }
 
 // H12's native zero carrier leaves parser residue in the target. The
