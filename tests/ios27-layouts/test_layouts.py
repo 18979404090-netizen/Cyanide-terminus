@@ -12,7 +12,7 @@ A19 = dict(t_tro=0x420, ctid=0x4f8, ast=0x43c, threads=0x410, code=0x3c8, guard=
 A20 = dict(t_tro=0x428, ctid=0x500, ast=0x444, threads=0x418, code=0x3d0, guard=0x614, cpu=0x1b8, name=0x56d, wide=1)
 LIGHTNING, COLL, NEW = "0x462504D2", "0x2876F5B5", "0x1"
 CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B156", "27.2.1", LIGHTNING, A13),
-         ("iPhone12,8", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,8", "24A446", "27.0.1", LIGHTNING, A13),
+         ("iPhone12,8", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,8", "24A446", "27.0.1", LIGHTNING, None),
          ("iPhone16,1", "24A446", "27.0.1", COLL, A17), ("iPhone16,2", "24A446", "27.0.1", COLL, A17),
          ("iPhone17,1", "24A446", "27.0.1", NEW, A18), ("iPhone17,2", "24A446", "27.0.1", NEW, A18),
          ("iPhone17,3", "24A446", "27.0.1", NEW, A18),

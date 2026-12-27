@@ -455,6 +455,9 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroMapCount = 1,
     },
     {
+        // WRONG, not admitted by Cyanide: in Apple's kernelcache (sha256
+        // db2e20b34e1a205e...) the three *DataBase values are 0x8000 lower, and
+        // this build's ANE driver uses planes 237/238 and 93/94 (Terminus PR #6).
         // A13 (iPhone12,8). Same H12 ANE generation as iPhone12,1; all
         // offsets below are derived from the exact raw 24A446 kernelcache.
         .identifier = "iphone12,8-24A446",

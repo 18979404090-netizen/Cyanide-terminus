@@ -160,6 +160,9 @@ Notes:
   `21a5fb87…271abb`). Its kernel and `AppleH11ANEInterface` have the same
   LC_UUID as the `iPhone15,4`'s (sha256 `b508b34e…0071b2`), so the struct
   offsets and ANE geometry are the same; its data segment sits 0x230000 lower.
+- `iPhone12,8` / 24A446 is **not admitted**. In Apple's kernelcache (sha256
+  `db2e20b3…140146`) the three host statistics data addresses are 0x8000 lower
+  than in the Terminus row, and its ANE planes belong to 24B156.
 - `iPhone17,3` / 24A446 has the same kernelcache as `iPhone17,1` (sha256
   `fa07057b…876e5f95`), and its profile matched field for field except for the
   scratch address. It now uses that phone's scratch, which has been run.
