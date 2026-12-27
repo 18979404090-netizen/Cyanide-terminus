@@ -1031,6 +1031,75 @@ allproc:
     return NO;
 }
 
+/* A13 has no verified PID hash descriptor, so both the self and target PID
+ * lookups used to walk allproc separately (22s + 59s in the measured run).
+ * Resolve both in one list walk; the target-session p_comm check still rejects
+ * a stale hint. Returns YES only when both PIDs were found, but writes each
+ * proc as soon as it is seen so the caller can fall back to the name walk. */
+static BOOL RCResolveProcPairByPID(pid_t firstPID, pid_t secondPID,
+                                   uint64_t slide,
+                                   uint64_t *firstProcOut,
+                                   uint64_t *secondProcOut,
+                                   NSError **error) {
+    const KRWDuoRemoteCallOffsets *o = &kKRWDuoRemoteCallOffsetsCurrent;
+    if (firstProcOut) *firstProcOut = 0;
+    if (secondProcOut) *secondProcOut = 0;
+    if (!firstProcOut || !secondProcOut || firstPID <= 1 || secondPID <= 1) {
+        return NO;
+    }
+    if (o->pid_hash_descriptor != 0) return NO;
+
+    NSError *fallbackError = nil;
+    uint64_t raw = 0;
+    if (!RCRead64(o->allproc + slide, &raw, &fallbackError,
+                  @"allproc head")) {
+        if (error) *error = fallbackError;
+        return NO;
+    }
+    uint64_t proc = RCPointerForAccess(raw);
+    if (!RCIsKernelPointer(proc)) {
+        if (error) *error = RCError(25, @"allproc head is not a kernel pointer");
+        return NO;
+    }
+    RCDeriveProcTaskOffset(proc);
+    BOOL firstFound = NO, secondFound = NO;
+    unsigned index = 0;
+    for (; index < 4096 && RCIsKernelPointer(proc); ++index) {
+        uint32_t pid = UINT32_MAX;
+        NSError *pidError = nil;
+        if (!RCRead32(proc + o->proc_pid, &pid, &pidError,
+                      @"allproc pair proc pid")) {
+            break;
+        }
+        if (!firstFound && pid == (uint32_t)firstPID) {
+            *firstProcOut = proc;
+            firstFound = YES;
+        }
+        if (!secondFound && pid == (uint32_t)secondPID) {
+            *secondProcOut = proc;
+            secondFound = YES;
+        }
+        if (firstFound && secondFound) {
+            RCLog(gRCProcFindLogger,
+                  @"RC DUO PROC-FIND pair first=%d second=%d walked=%u",
+                  (int)firstPID, (int)secondPID, index + 1);
+            return YES;
+        }
+        NSError *nextError = nil;
+        if (!RCRead64(proc + o->proc_list_next, &raw, &nextError,
+                      @"allproc pair next")) {
+            break;
+        }
+        uint64_t next = RCPointerForAccess(raw);
+        if (!raw || next == proc || !RCIsKernelPointer(next)) break;
+        proc = next;
+    }
+    if (error) *error = RCError(26, [NSString stringWithFormat:
+        @"allproc pair first=%d second=%d not found after %u",
+        (int)firstPID, (int)secondPID, index]);
+    return NO;
+}
+
 /* Walks p_list.le_next from `start` looking for p_comm == wanted.  Returns
  * YES when found; *walked says how many procs were visited.  A read error
  * stops the walk and is reported through `error`. */
@@ -10944,12 +11013,35 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
     if (!RCReadSessionBegin(&operationError,
                             @"remote-call discovery")) goto cleanup;
     readSessionOpen = YES;
-    if (!RCResolveProcByPID(getpid(), info.kernelSlide, &selfProc,
-                            &operationError)) goto cleanup;
+    const pid_t selfPID = getpid();
+    BOOL pairResolved = NO;
+    if (springBoardPID > 1 && o->pid_hash_descriptor == 0) {
+        // A13 has no PID hash descriptor. Resolve self+target in one allproc
+        // walk instead of two (22s + 59s in the measured run).
+        if (RCResolveProcPairByPID(selfPID, springBoardPID, info.kernelSlide,
+                                   &selfProc, &targetProc,
+                                   &operationError)) {
+            pairResolved = YES;
+        } else if (springBoardPIDHinted) {
+            // The cached/default hint is stale; fall back to the name walk.
+            operationError = nil;
+            springBoardPID = -1;
+        } else {
+            goto cleanup;
+        }
+    } else if (!RCResolveProcByPID(selfPID, info.kernelSlide, &selfProc,
+                                   &operationError)) {
+        goto cleanup;
+    }
     if (springBoardPID > 1) {
-        if (!RCResolveProcByPID(springBoardPID, info.kernelSlide,
-                                &targetProc, &operationError)) goto cleanup;
-        if (springBoardPIDHinted) {
+        if (!pairResolved &&
+            !RCResolveProcByPID(springBoardPID, info.kernelSlide,
+                                &targetProc, &operationError)) {
+            if (!springBoardPIDHinted) goto cleanup;
+            operationError = nil;
+            springBoardPID = -1;
+        }
+        if (springBoardPID > 1 && springBoardPIDHinted) {
             char hintName[17] = {0};
             NSError *hintNameError = nil;
             BOOL hintNameOK =
@@ -10962,6 +11054,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
                       @"RC DUO PROC-FIND hint pid=%d was not SpringBoard — falling back to name walk",
                       (int)springBoardPID);
                 springBoardPID = -1;
+                operationError = nil;
                 if (!RCResolveProcByName("SpringBoard", info.kernelSlide,
                                          selfProc, &targetProc,
                                          &springBoardPID, &operationError)) {
@@ -10969,11 +11062,14 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
                 }
             }
         }
-    } else if (!RCResolveProcByName("SpringBoard", info.kernelSlide,
-                                    selfProc,
-                                    &targetProc, &springBoardPID,
-                                    &operationError)) {
-        goto cleanup;
+    }
+    if (springBoardPID <= 1) {
+        if (!RCResolveProcByName("SpringBoard", info.kernelSlide,
+                                 selfProc,
+                                 &targetProc, &springBoardPID,
+                                 &operationError)) {
+            goto cleanup;
+        }
     }
     RCDeriveProcTaskOffset(selfProc);
     RCDeriveProcTaskOffset(targetProc);

@@ -220,15 +220,74 @@ static void ds_log_target(const char *label, uint64_t obj)
     printf("[DST:APPLIB]   %-24s obj=0x%llx class=%s\n", label, obj, cls);
 }
 
+typedef struct {
+    uint64_t cls;
+    int pid;
+    uint64_t generation;
+    char name[64];
+    uint64_t offset;
+} DSIvarCacheEntry;
+
+typedef struct {
+    int pid;
+    uint64_t generation;
+    char name[64];
+    uint64_t targetName;
+} DSIvarNameCacheEntry;
+
+static DSIvarCacheEntry gDSIvarCache[96];
+static int gDSIvarCacheNext = 0;
+static DSIvarNameCacheEntry gDSIvarNameCache[64];
+static int gDSIvarNameCacheNext = 0;
+
+// Keep one target-side string per ivar name instead of malloc/free + remote
+// string-write on every poke. The entry is scoped to the target process
+// generation so a respring cannot reuse a stale pointer.
+static uint64_t ds_ivar_name_ptr(const char *name)
+{
+    if (!name) return 0;
+    size_t len = strlen(name);
+    if (len >= sizeof(gDSIvarNameCache[0].name)) return 0;
+    int pid = remote_call_current_pid();
+    uint64_t gen = remote_call_current_process_generation();
+    for (int i = 0; i < 64; i++) {
+        if (gDSIvarNameCache[i].targetName &&
+            gDSIvarNameCache[i].pid == pid &&
+            gDSIvarNameCache[i].generation == gen &&
+            strcmp(gDSIvarNameCache[i].name, name) == 0) {
+            return gDSIvarNameCache[i].targetName;
+        }
+    }
+    uint64_t ptr = r_alloc_str(name);
+    if (!ptr) return 0;
+    DSIvarNameCacheEntry *e = &gDSIvarNameCache[gDSIvarNameCacheNext];
+    gDSIvarNameCacheNext = (gDSIvarNameCacheNext + 1) % 64;
+    e->pid = pid;
+    e->generation = gen;
+    memcpy(e->name, name, len + 1);
+    e->targetName = ptr;
+    return ptr;
+}
+
 static uint64_t ds_resolve_ivar_target(uint64_t obj, uint64_t cls, const char *name)
 {
     if (!r_is_objc_ptr(obj) || !r_is_objc_ptr(cls) || !name) return 0;
 
-    uint64_t nameMem = r_alloc_str(name);
+    int pid = remote_call_current_pid();
+    uint64_t gen = remote_call_current_process_generation();
+    size_t len = strlen(name);
+    for (int i = 0; i < 96; i++) {
+        DSIvarCacheEntry *e = &gDSIvarCache[i];
+        if (e->offset && e->cls == cls && e->pid == pid &&
+            e->generation == gen && strcmp(e->name, name) == 0) {
+            return obj + e->offset;
+        }
+    }
+
+    uint64_t nameMem = ds_ivar_name_ptr(name);
     if (!nameMem) return 0;
     uint64_t ivar = r_dlsym_call(100, "class_getInstanceVariable",
                                  cls, nameMem, 0, 0, 0, 0, 0, 0);
-    r_free(nameMem);
     if (!ivar) {
         printf("[DST]   %s: ivar not found\n", name);
         return 0;
@@ -239,6 +298,15 @@ static uint64_t ds_resolve_ivar_target(uint64_t obj, uint64_t cls, const char *n
     if (!offset) {
         printf("[DST]   %s: offset=0\n", name);
         return 0;
+    }
+    if (len < sizeof(gDSIvarCache[0].name)) {
+        DSIvarCacheEntry *e = &gDSIvarCache[gDSIvarCacheNext];
+        gDSIvarCacheNext = (gDSIvarCacheNext + 1) % 96;
+        e->cls = cls;
+        e->pid = pid;
+        e->generation = gen;
+        memcpy(e->name, name, len + 1);
+        e->offset = offset;
     }
     return obj + offset;
 }
@@ -262,12 +330,11 @@ static bool ds_poke_bool_ivar(uint64_t obj, uint64_t cls, const char *name, bool
 {
     if (!r_is_objc_ptr(obj) || !r_is_objc_ptr(cls) || !name) return false;
 
-    uint64_t nameMem = r_alloc_str(name);
+    uint64_t nameMem = ds_ivar_name_ptr(name);
     uint64_t ivar = nameMem
         ? r_dlsym_call(100, "class_getInstanceVariable",
                        cls, nameMem, 0, 0, 0, 0, 0, 0)
         : 0;
-    r_free(nameMem);
     if (!ivar) return false;
 
     // Only write actual Objective-C BOOL/bool ivars. This avoids treating a
