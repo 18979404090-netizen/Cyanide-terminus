@@ -701,19 +701,13 @@ static BOOL RCKernelUsesMTE(void) {
     return usesMTE;
 }
 
-/* On MTE kernels a heap pointer keeps its logical tag in bits 59:56 and the
- * top nibble stays 0xf; PAC lives below the top byte.  RCCanonicalize sets
- * the whole top byte to 0xff, which drops the tag: reading 0xfffffe1f51fb7220
- * for the object at 0xf9fffe1f51fb7220 is a "Kernel tag check fault" panic
- * (iPhone18,2, 2026-12-26).  Put the tag back after canonicalizing. */
+/* On MTE kernels a heap pointer keeps its logical tag in bits 59:56. Raw
+ * pointers read from kernel fields can also carry PAC/sign bits in bits
+ * 63:60, so do not require the top nibble to be 0xf. RCCanonicalize sets the
+ * whole top byte to 0xff, which drops the tag; put the raw tag nibble back
+ * after canonicalizing. Do not run XPACI on an already tagged wide-VA pointer. */
 static uint64_t RCRestoreMTETag(uint64_t raw, uint64_t canonical) {
     if (!canonical || !RCKernelUsesMTE()) {
-        return canonical;
-    }
-    // Kernel-image pointers are below the MTE heap window; their top bits are
-    // PAC/signature, not an MTE tag. For heap pointers the allocation tag is
-    // bits 59:56 even when the pointer is PAC-signed (top nibble != 0xf).
-    if (canonical < 0xfffffe0100000000ULL) {
         return canonical;
     }
     return (canonical & ~kDuoTagMask) | (raw & kDuoTagMask);
