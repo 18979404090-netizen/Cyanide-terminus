@@ -338,7 +338,8 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
             // iPhone16,1 (15 Pro) and iPhone16,2 (15 Pro Max) share the exact
             // 24A446 kernelcache, so they use one RemoteCall block.
             target = KRWDuoRemoteCallTarget24A446H18Phone16;
-        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone12,3") &&
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone12,3") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone12,5")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156A13;
         /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — Terminus PR #8 by @elixss; unverified.
