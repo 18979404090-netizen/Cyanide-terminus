@@ -160,6 +160,9 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone13,1` / `iPhone13,4` (iPhone 12 mini / 12 Pro Max) also share the
+  exact 24A446 kernelcache with `iPhone13,2`/`13,3`, so all four A14 iPhone 12
+  variants use the one `24A446Phone12` target and target profile geometry.
 - `iPhone13,2` / `iPhone13,3` (iPhone 12 / 12 Pro) share the 24A446
   kernelcache (`76e0da78…1fd4`). The ANE is `AppleH11ANEInterface`; the hwx-4
   H18 carrier geometry is an assumption from the A13/A15/A16 progression. The

@@ -405,8 +405,10 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
         } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone14,6") &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18Phone14_6;
-        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone13,2") ||
-                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,3")) &&
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone13,1") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,3") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,4")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446Phone12;
         /* iPhone 15 (iPhone15,4 / 24A446) — Terminus PR #51 by @MakrSas. */
