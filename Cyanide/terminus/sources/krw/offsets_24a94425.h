@@ -391,7 +391,8 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18Phone14;
         /* iPhone 15 (iPhone15,4 / 24A446) — Terminus PR #51 by @MakrSas. */
-        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone15,4") &&
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone15,4") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone15,5")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446Phone15;
         /* iPhone 14 Pro and 14 Pro Max: identical 24A446 kernelcache. */
