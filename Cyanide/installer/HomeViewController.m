@@ -26,7 +26,6 @@ static const BOOL kHomeToolsAvailable = NO;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, weak) UIView *heroView;
 @property (nonatomic, weak) CAGradientLayer *heroGrad;
-@property (nonatomic, weak) UIView *kernelAccessRow;
 @end
 
 @implementation HomeViewController
@@ -70,20 +69,6 @@ static const BOOL kHomeToolsAvailable = NO;
                                              selector:@selector(repoSourcesEnabledDidChange:)
                                                  name:RepoSourcesEnabledDidChangeNotification
                                                object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(kernelStateDidChange:)
-                                                 name:kSettingsRemoteCallStateDidChangeNotification
-                                               object:nil];
-}
-
-- (void)updateKernelAccessRow
-{
-    self.kernelAccessRow.hidden = settings_kernel_access_available();
-}
-
-- (void)kernelStateDidChange:(NSNotification *)note
-{
-    dispatch_async(dispatch_get_main_queue(), ^{ [self updateKernelAccessRow]; });
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
@@ -109,7 +94,6 @@ static const BOOL kHomeToolsAvailable = NO;
 - (void)viewWillAppear:(BOOL)animated
 {
     [super viewWillAppear:animated];
-    [self updateKernelAccessRow];
     // Force the pending layout so the hero card already has its final bounds
     // when this appearance's first frame is composited. The gradient layer is
     // not resized here: layoutIfNeeded runs viewDidLayoutSubviews:, which owns
@@ -440,18 +424,6 @@ static const BOOL kHomeToolsAvailable = NO;
                                             color:UIColor.systemBlueColor
                                               sel:@selector(openPackagesTab)]];
     }
-    // Only while there is no live or saved kernel access: then the tools can't
-    // get it by themselves on A18/M4. Runs the exploit alone, with the log.
-    // A local strong reference: the property is weak, so assigning the new
-    // view to it directly released it before it was added (no row at all).
-    UIView *kernelRow = [self toolButton:@"Run Exploit"
-                                     sub:@"Kernel access for the tools"
-                                    icon:@"lock.open.fill"
-                                   color:UIColor.systemPurpleColor
-                                     sel:@selector(runExploit)];
-    kernelRow.hidden = settings_kernel_access_available();
-    [s addArrangedSubview:kernelRow];
-    self.kernelAccessRow = kernelRow;
     [s addArrangedSubview:[self toolButton:@"Process Viewer"
                                      sub:@"See and quit running processes"
                                     icon:@"list.bullet.rectangle.fill"
@@ -839,21 +811,6 @@ static const BOOL kHomeToolsAvailable = NO;
             return;
         }
     }
-}
-
-- (void)runExploit
-{
-    __weak typeof(self) weakSelf = self;
-    settings_run_exploit_with_log(self, ^(BOOL ready) {
-        typeof(self) me = weakSelf;
-        [me updateKernelAccessRow];
-        if (!ready || !me || me.presentedViewController) return;
-        UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Kernel Access Ready"
-            message:@"Process Viewer, File Browser, Daemon Manager, Cache Cleaner and System Info can use it now."
-            preferredStyle:UIAlertControllerStyleAlert];
-        [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [me presentViewController:ac animated:YES completion:nil];
-    });
 }
 
 - (void)openProcessViewer
