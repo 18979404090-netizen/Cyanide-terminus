@@ -160,6 +160,13 @@ Notes:
   `iPhone17,1` / `iPhone17,2` (`fa07057b…876e5f95`), so it reuses the 16 Pro
   row and the shared `KRWDuoRemoteCallTarget24A446H17Phone17_1` target. Not run
   on an iPhone 16 Plus yet.
+- `iPhone18,5` (17e) / 24A446 has its own kernelcache
+  (sha256 `d9c88fa5…cfd1de`). Target-profile base addresses come from that
+  kernelcache and the H16/hwx-10 ANE geometry matches iPhone18,3; the allproc
+  `0xfffffe000b8d4840`, PID hash `0xfffffe000b98b618` and policy
+  `0xfffffe0007ebd600` plus the shared H18 thread fields are an `rcfinder`
+  draft from `24A446H18`. Not run on a 17e yet; target profile and RemoteCall
+  are unverified.
 - `iPhone19,7` (18 Pro Max non-US) / 24A446 has the same kernelcache sha256
   as `iPhone19,2` (`dec73956…b3e13`), so it reuses the 18 Pro row and the
   shared `KRWDuoRemoteCallTarget24A446` RemoteCall target. Not run on this
