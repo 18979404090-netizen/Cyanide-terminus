@@ -933,6 +933,11 @@ int sbcustomizer_set_dock_labels_in_session(bool show, bool mayForceShowLabels)
     return set_dock_icon_labels(iconCtrl, show, mayForceShowLabels);
 }
 
+// The widget-page layout path has been tied to SpringBoard WebCore MTE
+// resprings on this target. The user has no Home Screen widgets; keep the
+// icon-grid resize only and do not touch the separate widget-page location.
+static const bool kSBCWidgetPageLayoutEnabled = false;
+
 // iOS 26+: pages with widgets can use a location of their own, with its own
 // layout configuration. Without this they lay out in the stock grid.
 static void patch_widget_page_layout(uint64_t provider, int cols, int rows, bool hideLabels)
@@ -1037,7 +1042,8 @@ static bool patch_homescreen_grid(uint64_t iconCtrl, int cols, int rows, bool hi
         if (hideLabels) {
             set_shows_labels_for_location(provider, "SBIconLocationFolder", false);
         }
-        if ([[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 26)
+        if (kSBCWidgetPageLayoutEnabled &&
+            [[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 26)
             patch_widget_page_layout(provider, cols, rows, hideLabels);
     } else {
         printf("[SBC] hs: nil listLayoutProvider\n");
