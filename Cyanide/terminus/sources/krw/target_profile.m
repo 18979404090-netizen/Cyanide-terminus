@@ -68,17 +68,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 15 Pro Max (D84AP, A17 Pro, AppleH16ANEInterface) on 27.0.1.
@@ -146,17 +135,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         .identifier = "iphone12,1-24B156",
@@ -234,17 +212,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 11 Pro (d421ap). Addresses come from its exact 24B156
@@ -306,17 +273,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 14 Pro Max (d74ap), A16, on 27.2.1 24B156.  Validated on
@@ -415,17 +371,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // A13 (iPhone12,8) on 27.2.1.  The exact-build ANE driver is
@@ -503,17 +448,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // A13 (iPhone12,8). Same H12 ANE generation as iPhone12,1; all
@@ -583,17 +517,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // A20 Pro (iPhone19,2) on 27.0.1.  Every kernel address below comes
@@ -660,17 +583,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         .identifier = "iphone19,4-24A94425",
@@ -737,17 +649,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         // iPhone Duo (iPhone19,4) on the factory-preinstalled 27.1 build
@@ -811,17 +712,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         .identifier = "iphone19,4-24C65",
@@ -863,17 +753,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         // iPhone 17 Pro Max (iPhone18,2) on 27.0.1. Candidate derived from
@@ -942,17 +821,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     // iPad Air 5 (M1, T8103) on 24A446. Addresses from OffsetFinder2. The ANE
     // driver's planar helper, its caller and consumer match iPhone18,2/24A446
@@ -1010,17 +878,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSize = 81920,
         .zeroTemplateSHA256 = "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         // iPhone 14 Pro Max (d74ap), A16 (H15G, ANE subtype 6), iOS 27.2
@@ -1090,17 +947,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — community-submitted via Terminus PR #8 by @elixss; unverified. */
@@ -1161,17 +1007,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 11 (iPhone12,1 / 24B119) — community-submitted via Terminus PR #11 by @R1shy; unverified. */
@@ -1240,17 +1075,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 16 Pro (iPhone17,1 / 24A446) — community-submitted via PR #10 by @Danoninko; Terminus primitive run by its author, not run with Cyanide. Kernelcache SHA-256 fa07057b...5f95. */
@@ -1312,17 +1136,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f47201b1cd41ebaa054c83a67688a7b49670194b7fd34c2721673653a415dd6f",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     /* iPhone 16e (iPhone17,5 / 24A446) — community-submitted via Terminus PR #13 by @amania-Jailbreak; unverified. */
     {
@@ -1383,17 +1196,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f47201b1cd41ebaa054c83a67688a7b49670194b7fd34c2721673653a415dd6f",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 15 Pro (iPhone16,1 / 24B156) — community-submitted via Terminus PR #14 by @frs0n; unverified. */
@@ -1459,17 +1261,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone Air (iPhone19,4 / 24B91034) — community-submitted via Terminus PR #17 by @TheAndersMadsen; unverified. */
@@ -1529,17 +1320,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSize = 65536,
         .zeroTemplateSHA256 = "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 13 Pro Max (iPhone14,3 / 24A446) — community-submitted via Terminus PR #18 by @da-vinci-noob; unverified. */
@@ -1608,17 +1388,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 17 Pro (iPhone19,3 / 24A446) — community-submitted via Terminus PR #21 by @0xS4D; unverified. */
@@ -1700,17 +1469,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 13 Pro (iPhone14,2 / 24A446) — community-submitted via Terminus PR #22 by @WuChen33417; unverified. */
@@ -1779,17 +1537,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 14 (iPhone14,7 / 24A446) — community-submitted via Terminus PR #23 by @remontsuri; unverified. */
@@ -1857,17 +1604,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 15 (iPhone15,4 / 24A446) — community-submitted via Terminus PR #24 by @MakrSas; unverified. */
@@ -1944,17 +1680,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 13 mini (iPhone14,4 / 24B119) — community-submitted via Terminus PR #25 by @IloveMita-cx; unverified. */
@@ -2022,17 +1747,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 17 Pro (iPhone18,1 / 24A446) — community-submitted via Terminus PR #3 by @hypercleric; unverified here. */
@@ -2103,17 +1817,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 17 Pro (iPhone18,1 / 24B156) — community-submitted via Terminus PR #26 by @KieranK07; unverified here. */
@@ -2175,17 +1878,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 17 (iPhone18,3 / 24B119) — community-submitted via Terminus PR #32 by @dylldev; unverified here. */
@@ -2250,17 +1942,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
 
     /* iPhone 13 (iPhone14,5 / 24B156) — community-submitted via Terminus PR #27 by @ogt1rth; unverified here. */
@@ -2336,17 +2017,6 @@ static const KRWTargetProfile kProfiles[] = {
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
         .exactCallerProcedureLowPlane = 165,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 
     /* iPhone 16 (iPhone17,3 / 24A446) — community-submitted via Terminus PR #30 by @wiyw; not run on a device by its author either. */
@@ -2418,17 +2088,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "f47201b1cd41ebaa054c83a67688a7b49670194b7fd34c2721673653a415dd6f",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 15 Pro (iPhone16,1) on 27.0.1 (24A446) — Terminus PR #33 by
@@ -2493,17 +2152,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "c12e9328a4a7a0c16a402ad9a9706ba77c3a480853ebaab8f4db116c8747b83d",
         .zeroMapCount = 2,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 17 (iPhone18,3) / 24B156 — Terminus PR #34 by @Dolos311,
@@ -2562,17 +2210,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         // iPhone Air (iPhone18,4) / 24B156 — Terminus PR #38 by @WhiteCat2333,
@@ -2632,17 +2269,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 42,
-            .vaMask = 0x3FFFFFFFFFFULL,
-            .signBit = 0x20000000000ULL,
-            .signExtendMask = 0xFFFFFC0000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = true,
-            .topByteTag = true,
-        },
     },
     {
         // iPhone 14 Pro (iPhone15,2), A16, on 27.2.1 (24B156) — Terminus
@@ -2708,17 +2334,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 14 Pro (iPhone15,2), A16, on 27.2 (24B119) — Terminus PR #37
@@ -2784,17 +2399,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "2b75edc7f48c90260ede274c2934d835d4e3f9b918fd11e82a9aca9c5af44d63",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 16 Pro Max (iPhone17,2) / 24A446 — ported from the
@@ -2856,17 +2460,6 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
     {
         // iPhone 16 Pro Max (iPhone17,2) / 24B156 — ported from the
@@ -2924,43 +2517,11 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroTemplateSHA256 =
             "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe",
         .zeroMapCount = 1,
-        .vaLayout = {
-            .bits = 39,
-            .vaMask = 0x7FFFFFFFFFULL,
-            .signBit = 0x4000000000ULL,
-            .signExtendMask = 0xFFFFFF8000000000ULL,
-            .tagMask = 0xFF00000000000000ULL,
-            .tagBits = 8,
-            .tagShift = 56,
-            .preserveTag = false,
-            .topByteTag = false,
-        },
     },
 };
 
-static KRWTargetProfile gDynamicTargetProfile;
-static bool gDynamicTargetProfileValid = false;
-
-bool KRWTargetProfileSetDynamic(const KRWTargetProfile *profile) {
-    if (!profile || !profile->machine || !profile->build) return false;
-    gDynamicTargetProfile = *profile;
-    gDynamicTargetProfileValid = true;
-    return true;
-}
-
-void KRWTargetProfileClearDynamic(void) {
-    memset(&gDynamicTargetProfile, 0, sizeof(gDynamicTargetProfile));
-    gDynamicTargetProfileValid = false;
-}
-
 const KRWTargetProfile *KRWTargetProfileFind(NSString *machine,
                                              NSString *build) {
-    if (gDynamicTargetProfileValid &&
-        gDynamicTargetProfile.machine && gDynamicTargetProfile.build &&
-        [machine isEqualToString:@(gDynamicTargetProfile.machine)] &&
-        [build isEqualToString:@(gDynamicTargetProfile.build)]) {
-        return &gDynamicTargetProfile;
-    }
     for (size_t i = 0; i < sizeof(kProfiles) / sizeof(kProfiles[0]); ++i) {
         const KRWTargetProfile *profile = &kProfiles[i];
         if ([machine isEqualToString:@(profile->machine)] &&
