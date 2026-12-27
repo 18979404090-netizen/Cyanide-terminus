@@ -2323,7 +2323,12 @@ static void settings_handle_springboard_restart(void)
 
             settings_forget_springboard_tweak_state_locked();
             if (hadSession) {
-                abandon_remote_call();
+                // A Duo session also owns a thread and the worker connection;
+                // stopping it releases both, so the next run can connect.
+                if (TerminusDuoRemoteCallSupported())
+                    TerminusDuoGeneralSessionStopForSpringBoardRestart();
+                else
+                    abandon_remote_call();
             }
         }
         printf("[SETTINGS] SpringBoard restart observed; dropped RemoteCall state (hadSession=%d)\n",
@@ -3083,6 +3088,26 @@ static void settings_stage_open(const char *name)
     strlcpy(g_stage_name, name ?: "", sizeof(g_stage_name));
     r_perf_snapshot(&g_stage_perf0);
     g_stage_t0_ns = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+}
+
+static void settings_destroy_springboard_remote_call_locked_internal_ex(const char *reason, BOOL notifyState, BOOL preserveApplied);
+
+// The Duo session can end in the middle of a run: SpringBoard restarted, or its
+// main thread had to be given back before the watchdog killed it. Every later
+// call would fail, so the run stops here. Returns the message to finish with,
+// or nil while the session is fine. Call with settings_rc_lock() held.
+static NSString *settings_run_session_lost_locked(void)
+{
+    bool restarted = false;
+    if (!remote_call_duo_session_lost(&restarted)) return nil;
+    settings_destroy_springboard_remote_call_locked_internal_ex(
+        restarted ? "respring during run" : "session ended during run",
+        YES, !restarted);
+    NSString *message = restarted
+        ? @"SpringBoard restarted during the run — run it again."
+        : @"Stopped early so SpringBoard doesn't restart by itself. Respring, then run it again.";
+    log_user("[RUN] %s\n", message.UTF8String);
+    return message;
 }
 
 static void settings_progress(NSUInteger *step, NSUInteger total, const char *message)
@@ -10657,6 +10682,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     usleep(2000000);   // 2s settle
                 }
                 @synchronized (settings_rc_lock()) {
+                    NSString *sessionLost = nil;
                     settings_progress(&step, total, "Opening SpringBoard injection channel");
                     if (!settings_ensure_springboard_remote_call_locked()) {
                         log_user("[RUN] Failed: could not open the SpringBoard control session. Please try installing tweaks again.\n");
@@ -10684,6 +10710,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
 
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runDarkTweaks) {
                         settings_progress(&step, total, "Applying SpringBoard Tweaks");
                         NSSet<NSString *> *darkOnlyKeys = springBoardPendingOnly ? settings_run_only_keys() : nil;
@@ -10704,6 +10734,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"SpringBoard Tweaks"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runThemer) {
                         settings_progress(&step, total, "Applying Icon Theme Engine");
                         bool ok = settings_apply_themer_from_defaults_locked(d);
@@ -10718,6 +10752,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         }
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runSnowBoardLite) {
                         settings_progress(&step, total, "Applying SnowBoard Lite theme");
                         bool ok = settings_apply_snowboardlite_from_defaults_locked(d);
@@ -10734,6 +10772,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         }
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runSBTools) {
                         settings_progress(&step, total, "Applying SpringBoard Tools");
                         NSString *why = nil;
@@ -10744,6 +10786,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"SpringBoard Tools"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runGravityLite) {
                         settings_progress(&step, total, "Starting Gravity Lite icon physics");
                         log_user("[GRAVITY] Preparing icon physics state...\n");
@@ -10779,6 +10825,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         }
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runStatBar) {
                         settings_progress(&step, total, "Starting StatBar overlay and live feed");
                         bool ok = statbar_apply_in_session([d boolForKey:kSettingsStatBarCelsius],
@@ -10794,6 +10844,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"StatBar"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runNSBar) {
                         settings_progress(&step, total, "Starting NSBar network speed overlay");
                         bool ok = nsbar_apply_in_session((NSBarPosition)[d integerForKey:kSettingsNSBarPosition]);
@@ -10806,6 +10860,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"NSBar"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runNiceBarLite) {
                         settings_progress(&step, total, "Starting NiceBar Lite labels");
                         settings_nicebar_refresh_weather_if_needed(!settings_nicebar_has_resolved_weather(d), nil);
@@ -10820,6 +10878,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
 
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runLiveWP) {
                         settings_progress(&step, total, "Starting LiveWP video wallpaper");
                         bool ok = livewp_apply_in_session();
@@ -10832,6 +10894,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"LiveWP"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runQuickLoader) {
                         settings_progress(&step, total, "Applying QuickLoader...");
                         bool ok = quickloader_apply_in_session();
@@ -10839,6 +10905,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"QuickLoader"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runRepoTweaks) {
                         settings_progress(&step, total, "Applying RepoTweaks...");
                         bool ok = repotweaks_apply_in_session();
@@ -10847,6 +10917,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
 
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runAxonLite) {
                         settings_progress(&step, total, "Starting Axon Lite notification hub");
                         bool ok = false;
@@ -10870,6 +10944,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     }
 
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runAppSwitcherGrid) {
                         settings_progress(&step, total, "Enabling App Switcher Grid");
                         bool ok = appswitchergrid_apply_in_session();
@@ -10884,6 +10962,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         appswitchergrid_stop_in_session();
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runFloatingDock) {
                         settings_progress(&step, total, "Creating iPad Dock");
                         bool ok = floatingdock_apply_in_session();
@@ -10898,6 +10980,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         floatingdock_stop_in_session();
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runLockedPreviews) {
                         settings_progress(&step, total, "Restoring locked app previews");
                         bool ok = lockedpreviews_apply_in_session();
@@ -10911,6 +10997,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         settings_mark_tweak_applied(kSettingsLockedPreviewsEnabled, NO);
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runAutoClose) {
                         settings_progress(&step, total, "Setting up switcher card auto-close");
                         bool ok = autoclose_apply_in_session(settings_autoclose_bundles(d));
@@ -10920,6 +11010,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"Auto-Close Switcher Cards"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runFastLockXLite) {
                         settings_progress(&step, total, "Enabling FastLockX Lite Always On");
                         FastLockXLiteConfig config = settings_fastlockx_lite_config_from_defaults(d, YES, YES);
@@ -10948,6 +11042,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"FastLockX Lite"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     if (runStageStrip) {
                         settings_progress(&step, total, "Installing Dynamic Stage Lite");
                         BOOL skipStageDeferredLibrary = settings_fastlockx_lite_install_allowed() &&
@@ -10976,6 +11074,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         settings_mark_tweak_applied(kSettingsStageStripEnabled, NO);
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     // Apply the icon grid, Dock contents, and page
                     // redistribution last. Several SpringBoard tweaks above
                     // invalidate or rebuild icon-list models, which would
@@ -10994,6 +11096,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"Home screen layout"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     // Layout Extras derives spacing and icon frames from the
                     // final grid and Dock contents, so it must run after
                     // SBCustomizer has finished moving icons.
@@ -11042,6 +11148,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         if (!ok) [runWarnings addObject:@"Home Layout Extras restore"];
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     // SBCustomizer and Layout Extras change the Dock's icons after
                     // the iPad Dock was built; it keeps its old slots until resized
                     // (issue #12: a 5th icon squeezed in at the left edge).
@@ -11078,6 +11188,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         settings_mark_tweak_applied(kSettingsSBCHideLabels, NO);
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     // Dock labels run after the home-label step for the same
                     // reason it runs last: the dock's icon views are rebuilt by
                     // the resize and the auto-dock move, so this is the first
@@ -11115,12 +11229,20 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                         settings_mark_tweak_applied(kSettingsSBCDockLabels, wantDockLabels);
                     }
 
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
+                    }
                     // After the layout steps, which rebuild the pages' icons.
                     if ([d boolForKey:kSettingsDSDoubleTapToLock] &&
                         settings_tweak_is_applied(kSettingsDSDoubleTapToLock)) {
                         if (!darksword_tweak_double_tap_refit_in_session())
                             log_user("[WARN] Double-Tap to Lock may not work on every Home Screen page.\n");
                         darksword_tweak_double_tap_check_in_session("after this run");
+                    }
+                    if ((sessionLost = settings_run_session_lost_locked())) {
+                        runCompletionMessage = sessionLost;
+                        return;
                     }
                 }
 

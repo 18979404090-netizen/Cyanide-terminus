@@ -19,6 +19,8 @@ Modified in Cyanide (sources/):
 Moved from demo/app/remotecall/ to sources/krw/ and modified:
 - duo_milestone.h, duo_milestone.m: persistent SpringBoard sessions, more
   devices, logging, timing and time limits.
+- duo_milestone.h, duo_milestone.m: also a main-thread hold limit and a stop when
+  SpringBoard exits.
 - duo_worker_io.m: time limits and stall handling.
 - offsets_24a94425.h: more devices.
 Moved without changes: duo_worker_io.h

@@ -198,6 +198,18 @@ FOUNDATION_EXPORT BOOL krw_duo_general_session_start(
 FOUNDATION_EXPORT BOOL TerminusDuoCleanupRequiresReboot(void);
 FOUNDATION_EXPORT void krw_duo_general_session_stop(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_session_active(void);
+/// Why a general session ended by itself; None while it runs and after a
+/// normal stop. Reset when the next session starts.
+typedef NS_ENUM(int, KRWDuoSessionLoss) {
+    KRWDuoSessionLossNone = 0,
+    /// The SpringBoard that owned the held thread exited.
+    KRWDuoSessionLossRestarted = 1,
+    /// SpringBoard's main thread had to be given back before the watchdog.
+    KRWDuoSessionLossHeldTooLong = 2,
+    /// A remote call never came back.
+    KRWDuoSessionLossNoReturn = 3,
+};
+FOUNDATION_EXPORT KRWDuoSessionLoss krw_duo_general_session_loss(void);
 FOUNDATION_EXPORT pid_t krw_duo_general_session_pid(void);
 FOUNDATION_EXPORT uint64_t krw_duo_general_session_generation(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_name(
