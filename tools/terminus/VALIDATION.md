@@ -126,6 +126,8 @@ Terminus Offset Probe.
 | iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | no | PR #38 | KRW proof via the Fluidity adapter; kernel R/W only |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
+| iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
+| iPhone 16 Pro Max (`iPhone17,2`) | 27.2.1 | `24B156` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
 
 Notes:
 
@@ -140,3 +142,9 @@ Notes:
   to be derived (see `tools/terminus/rcfinder`).
 - `iPhone15,2` is A16 (HWX subtype 6) and reuses the existing subtype-6
   carriers shared with `iPhone15,3`; no new templates were added.
+- `iPhone17,2` (16 Pro Max) came from the external
+  `C4rl0sG/Cyanide-terminus-16-pro-max` fork, **not** an upstream Terminus
+  PR, and the fork carries no test logs or evidence record — treat it as the
+  least trusted row here. A18 Pro, HWX subtype 9; `read_s9_template.hwx` is
+  byte-identical to ours and `zero_s9_template.hwx` is a new carrier whose
+  sha256 matches the profile. No RemoteCall offsets were ported.
