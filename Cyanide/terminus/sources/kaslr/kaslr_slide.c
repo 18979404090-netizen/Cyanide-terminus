@@ -1,3 +1,8 @@
+// Part of Terminus, https://github.com/Revealer-team/Terminus
+// Copyright (C) 2026 Terminus contributors. License: GPL-3.0.
+// Modified for Cyanide since 2026-12-26. See PROVENANCE.txt and
+// LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
+
 /* Freed-page KASLR resolver by @ecc521 (https://x.com/ecc521).
  *
  * kaslr_slide: recover the kernel's KASLR slide from the pages the trigger

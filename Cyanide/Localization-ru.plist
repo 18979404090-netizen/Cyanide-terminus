@@ -551,6 +551,8 @@
 		<string>Ключ уже существует</string>
 		<key>Language</key>
 		<string>Язык</string>
+		<key>Licenses</key>
+		<string>Лицензии</string>
 		<key>Language changed</key>
 		<string>Язык изменён</string>
 		<key>Lara</key>

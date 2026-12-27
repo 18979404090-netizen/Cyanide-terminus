@@ -549,6 +549,8 @@
 		<string>键已存在</string>
 		<key>Language</key>
 		<string>语言</string>
+		<key>Licenses</key>
+		<string>许可证</string>
 		<key>Language changed</key>
 		<string>语言已更改</string>
 		<key>Lara</key>

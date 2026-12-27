@@ -551,6 +551,8 @@
 		<string>キーはすでに存在します</string>
 		<key>Language</key>
 		<string>言語</string>
+		<key>Licenses</key>
+		<string>ライセンス</string>
 		<key>Language changed</key>
 		<string>言語を変更しました</string>
 		<key>Lara</key>

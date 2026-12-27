@@ -551,6 +551,8 @@
 		<string>Anahtar zaten var</string>
 		<key>Language</key>
 		<string>Dil</string>
+		<key>Licenses</key>
+		<string>Lisanslar</string>
 		<key>Language changed</key>
 		<string>Dil değiştirildi</string>
 		<key>Lara</key>

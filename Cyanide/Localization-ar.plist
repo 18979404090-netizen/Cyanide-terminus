@@ -551,6 +551,8 @@
 		<string>المفتاح موجود بالفعل</string>
 		<key>Language</key>
 		<string>اللغة</string>
+		<key>Licenses</key>
+		<string>التراخيص</string>
 		<key>Language changed</key>
 		<string>تم تغيير اللغة</string>
 		<key>Lara</key>

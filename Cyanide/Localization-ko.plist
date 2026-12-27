@@ -551,6 +551,8 @@
 		<string>키가 이미 있음</string>
 		<key>Language</key>
 		<string>언어</string>
+		<key>Licenses</key>
+		<string>라이선스</string>
 		<key>Language changed</key>
 		<string>언어가 변경됨</string>
 		<key>Lara</key>

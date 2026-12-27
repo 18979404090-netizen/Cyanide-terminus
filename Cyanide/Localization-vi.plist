@@ -551,6 +551,8 @@
 		<string>Khóa đã tồn tại</string>
 		<key>Language</key>
 		<string>Ngôn ngữ</string>
+		<key>Licenses</key>
+		<string>Giấy phép</string>
 		<key>Language changed</key>
 		<string>Đã đổi ngôn ngữ</string>
 		<key>Lara</key>

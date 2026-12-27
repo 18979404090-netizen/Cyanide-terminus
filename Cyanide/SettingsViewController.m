@@ -93,6 +93,7 @@ extern kern_return_t mach_vm_deallocate(task_t task, mach_vm_address_t addr, mac
 #import "installer/PackageQueue.h"
 #import "installer/MainTabBarController.h"
 #import "docs/DocsViewController.h"
+#import "docs/LicensesViewController.h"
 #import "Localization/CyanideLanguage.h"
 #import "LanguageViewController.h"
 #import "UpdateChecker.h"
@@ -16464,7 +16465,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         case RootSectionInDev:         return (NSInteger)self.inDevBundleRows.count;
         case RootSectionSystemBundles:  return (NSInteger)self.systemBundleRows.count;
         case RootSectionLara:           return settings_device_supported() ? (NSInteger)self.laraRows.count : 0;
-        case RootSectionAbout:          return 7;
+        case RootSectionAbout:          return 8;
         case RootSectionWarning:        return 0;
         case RootSectionCount:          return 0;
     }
@@ -16962,6 +16963,10 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
         case 5:
             cell.imageView.image = [SettingsViewController iconBadgeWithSymbol:@"dot.radiowaves.left.and.right" color:UIColor.systemBlueColor size:29.0];
             cell.textLabel.text = @"Share Live Log";
+            break;
+        case 7:
+            cell.imageView.image = [SettingsViewController iconBadgeWithSymbol:@"doc.plaintext.fill" color:UIColor.systemGrayColor size:29.0];
+            cell.textLabel.text = @"Licenses";
             break;
         default:
             cell.imageView.image = [SettingsViewController iconBadgeWithSymbol:@"globe" color:UIColor.systemBlueColor size:29.0];
@@ -20957,6 +20962,11 @@ void cyanide_present_contact(UIViewController *host)
                         break;
                     }
                     case 6: [self presentLanguagePicker]; break;
+                    case 7: {
+                        LicensesViewController *licenses = [[LicensesViewController alloc] initWithStyle:UITableViewStyleInsetGrouped];
+                        [self.navigationController pushViewController:licenses animated:YES];
+                        break;
+                    }
                 }
                 return;
             }

@@ -551,6 +551,8 @@
 		<string>A chave já existe</string>
 		<key>Language</key>
 		<string>Idioma</string>
+		<key>Licenses</key>
+		<string>Licenças</string>
 		<key>Language changed</key>
 		<string>Idioma alterado</string>
 		<key>Lara</key>

@@ -551,6 +551,8 @@
 		<string>มีคีย์นี้อยู่แล้ว</string>
 		<key>Language</key>
 		<string>ภาษา</string>
+		<key>Licenses</key>
+		<string>ใบอนุญาต</string>
 		<key>Language changed</key>
 		<string>เปลี่ยนภาษาแล้ว</string>
 		<key>Lara</key>

@@ -549,6 +549,8 @@
 		<string>Schlüssel vorhanden</string>
 		<key>Language</key>
 		<string>Sprache</string>
+		<key>Licenses</key>
+		<string>Lizenzen</string>
 		<key>Language changed</key>
 		<string>Sprache geändert</string>
 		<key>Lara</key>
