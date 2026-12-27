@@ -116,7 +116,11 @@ BOOL TerminusDuoCleanupRequiresReboot(void) {
  * 0x43b4d965fc689380 -> 39-bit 0xffffffe5fc689380 (valid), 42-bit 0x165fc689380. */
 static BOOL RCIsOldKernelVALayout(void) {
     KRWDuoRemoteCallTarget target = KRWDuoRemoteCallCurrentTarget();
+    /* iPhone17,5 from Terminus PR #13, iPhone14,2 from PR #22: both are
+     * 39-bit 0xfffffff... kernels like iPhone16,2. */
     return target == KRWDuoRemoteCallTarget24A446H18Phone16 ||
+        target == KRWDuoRemoteCallTarget24A446H17Phone17_5 ||
+        target == KRWDuoRemoteCallTarget24A446H18Phone14 ||
         target == KRWDuoRemoteCallTarget24B156A13;
 }
 static uint64_t RCVAMask(void) {
@@ -816,8 +820,11 @@ static krw_log_block_t gRCProcFindLogger;
  * proc + proc_task form the rest of the RemoteCall code uses.
  */
 static void RCDeriveProcTaskOffset(uint64_t proc) {
-    if (KRWDuoRemoteCallCurrentTarget() !=
-            KRWDuoRemoteCallTarget24A446H18Phone16 ||
+    /* iPhone14,2 (Terminus PR #22) also ships proc_task = 0. */
+    if ((KRWDuoRemoteCallCurrentTarget() !=
+             KRWDuoRemoteCallTarget24A446H18Phone16 &&
+         KRWDuoRemoteCallCurrentTarget() !=
+             KRWDuoRemoteCallTarget24A446H18Phone14) ||
         TerminusResolvedProcTaskOffset != 0 || !RCIsKernelPointer(proc)) {
         return;
     }
@@ -9380,8 +9387,11 @@ static BOOL RCDuoRemotePhasePause(
      * overlay can suspend SpringBoard past its watchdog deadline.  Reject
      * that phase before replying to the pending exception.  The overlay path
      * below commits through SpringBoard's restored outer run loop instead. */
-    if (KRWDuoRemoteCallCurrentTarget() ==
-            KRWDuoRemoteCallTarget24A446 &&
+    /* iPhone19,3 shares the 24A446 x1 kernel and SpringBoard build
+     * (Terminus PR #21). */
+    KRWDuoRemoteCallTarget duoTarget = KRWDuoRemoteCallCurrentTarget();
+    if ((duoTarget == KRWDuoRemoteCallTarget24A446 ||
+         duoTarget == KRWDuoRemoteCallTarget24A446ProMax) &&
         [phase isEqualToString:@"phase-3-commit"]) {
         if (error) *error = RCError(170,
             @"24A446 final nested run loop is disabled");
@@ -9480,6 +9490,19 @@ static BOOL RCDuoRunOverlay(
         RTLD_DEFAULT, "kCFRunLoopDefaultMode");
     uint64_t runLoopMode = runLoopModeSymbol ?
         *(uint64_t *)runLoopModeSymbol : 0;
+    /* Terminus PR #22: on the A15 (iPhone14,2) the nested default-mode pause
+     * did not refresh SpringBoard's watchdog check-in. Use common mode there
+     * so the pauses return at once; the run stays inside the watchdog window
+     * through the read session kept open from the first exception. */
+    void *runLoopCommonModeSymbol = dlsym(
+        RTLD_DEFAULT, "kCFRunLoopCommonModes");
+    uint64_t runLoopCommonMode = runLoopCommonModeSymbol ?
+        *(uint64_t *)runLoopCommonModeSymbol : 0;
+    const BOOL useCommonRunLoopMode =
+        KRWDuoRemoteCallCurrentTarget() ==
+            KRWDuoRemoteCallTarget24A446H18Phone14 &&
+        runLoopCommonMode != 0;
+    if (useCommonRunLoopMode) runLoopMode = runLoopCommonMode;
     if (!objcMsgSend || !mallocFn || !memsetFn || !setjmpFn ||
         !difftimeFn || !atofFn || !runLoopFn || !runLoopMode) {
         if (error) *error = RCError(164,
@@ -9488,7 +9511,10 @@ static BOOL RCDuoRunOverlay(
     }
     if (!RCDuoTranslateSharedCacheAddress(
             signer, runLoopMode, NO, &runLoopMode, error,
-            @"kCFRunLoopDefaultMode")) return NO;
+            useCommonRunLoopMode ? @"kCFRunLoopCommonModes" :
+                @"kCFRunLoopDefaultMode")) return NO;
+    RCLog(logger, @"RC DUO RUNLOOP mode=%@ address=0x%016llx",
+          useCommonRunLoopMode ? @"common" : @"default", runLoopMode);
 
     uint64_t appClass = RCDuoClass(signer, "UIApplication");
     uint64_t windowClass = RCDuoClass(signer, "UIWindow");
@@ -11287,6 +11313,21 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
             firstException.state.pc, firstException.state.sp,
             firstException.state.flags]);
         goto cleanup;
+    }
+    if (KRWDuoRemoteCallCurrentTarget() ==
+            KRWDuoRemoteCallTarget24A446H18Phone14 && !readSessionOpen) {
+        /* Terminus PR #22: the A15's exact 64-bit option write loads a fresh
+         * maxq model and leaves it resident for the 1.5 s visibility timeout.
+         * With the read session open, every exception-reply options write
+         * takes the observed (readback-verified) route with immediate
+         * unload, which keeps the run inside SpringBoard's watchdog window.
+         * The target is already parked in the exception here. */
+        if (!RCReadSessionBegin(&operationError,
+                                @"remote-call A15 reply writes")) {
+            goto cleanup;
+        }
+        readSessionOpen = YES;
+        RCLog(logger, @"RC DUO BULK_SESSION opened=1 purpose=a15-reply-writes");
     }
 
     RCDuoThreadState callState = firstException.state;
