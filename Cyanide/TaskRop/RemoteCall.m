@@ -961,6 +961,15 @@ bool remote_call_duo_session_lost(bool *restarted) {
             KRWDuoSessionLossRestarted;
     return true;
 }
+
+bool remote_call_run_main_loop(unsigned milliseconds) {
+    if (!remote_call_duo_session_active()) return false;
+    NSError *error = nil;
+    if (krw_duo_general_run_loop(milliseconds, &error)) return true;
+    printf("[DUO] run loop for %u ms failed: %s\n", milliseconds,
+           error.localizedDescription.UTF8String ?: "unknown");
+    return false;
+}
 static uint64_t g_rc_total_calls = 0;
 
 uint64_t remote_call_total_calls(void)

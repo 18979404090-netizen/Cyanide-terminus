@@ -10760,6 +10760,7 @@ typedef enum {
     RCDuoGeneralCommandCallAddress,
     RCDuoGeneralCommandRead,
     RCDuoGeneralCommandWrite,
+    RCDuoGeneralCommandRunLoop,
 } RCDuoGeneralCommandKind;
 
 typedef struct {
@@ -10952,6 +10953,40 @@ static BOOL RCDuoGeneralReleaseHold(
     return NO;
 }
 
+/*
+ * Runs the main run loop for about milliseconds, on a caller's request. d0
+ * carries the time: difftime puts the number there and ldexp divides it by
+ * 1024. All three calls belong to one command, so nothing runs in between.
+ */
+static BOOL RCDuoGeneralRunLoop(
+    RCDuoPACSigner *signer, uint64_t targetThread,
+    uint64_t targetOriginalOptions, mach_port_t exceptionPort,
+    RCDuoExceptionMessage *pending, BOOL *pendingActive,
+    const RCDuoGeneralRelease *release, uint64_t milliseconds,
+    uint64_t *reason, krw_log_block_t logger, NSError **error) {
+    uint64_t ldexpFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT, "ldexp");
+    if (!release->usable || !ldexpFn || !milliseconds ||
+        milliseconds > RCDuoHoldReleaseSeconds * 1000) {
+        if (error) *error = RCError(233,
+            @"the main run loop can't be run on this target");
+        return NO;
+    }
+    uint64_t count[2] = {milliseconds, 0};
+    uint64_t scale[1] = {(uint64_t)(int64_t)-10};
+    uint64_t run[2] = {release->runLoopMode, 0};
+    return RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, release->difftimeFn,
+            count, 2, NULL, 0, NULL, logger, error,
+            @"general-session:loop-count") &&
+        RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, ldexpFn, scale, 1,
+            NULL, 0, NULL, logger, error, @"general-session:loop-scale") &&
+        RCDuoRemoteDispatch(signer, targetThread, targetOriginalOptions,
+            exceptionPort, pending, pendingActive, release->runLoopFn,
+            run, 2, NULL, 0, reason, logger, error,
+            @"general-session:loop-run");
+}
+
 static BOOL RCDuoGeneralSessionLoop(
     RCDuoPACSigner *signer, uint64_t targetThread,
     uint64_t targetOriginalOptions, mach_port_t exceptionPort,
@@ -11123,6 +11158,12 @@ static BOOL RCDuoGeneralSessionLoop(
                     pendingActive, scratch, setjmpFn, memcpyFn, targetAddress,
                     buffer, size, logger, &commandError);
                 break;
+            case RCDuoGeneralCommandRunLoop:
+                ok = RCDuoGeneralRunLoop(signer, targetThread,
+                    targetOriginalOptions, exceptionPort, pending,
+                    pendingActive, &release, args[0], &result, logger,
+                    &commandError);
+                break;
             default:
                 commandError = RCError(188,
                     @"general-session received an unknown command");
@@ -11132,6 +11173,7 @@ static BOOL RCDuoGeneralSessionLoop(
         if (timing) {
             static const char *const kinds[] = {
                 "none", "call-name", "call-address", "read", "write",
+                "run-loop",
             };
             const unsigned k = (unsigned)kind;
             const RCDuoDispatchTotals t = gRCDuoDispatchTotals;
@@ -12348,6 +12390,17 @@ BOOL krw_duo_general_call_name(const char *name, const uint64_t *args,
     }
     return RCDuoGeneralSubmit(RCDuoGeneralCommandCallName, name, 0, args, 0,
                               NULL, 0, result, error);
+}
+
+BOOL krw_duo_general_run_loop(unsigned milliseconds, NSError **error) {
+    if (terminus_backend_is_helper_client()) {
+        if (error) *error = RCError(233,
+            @"the helper's session can't run the main run loop on request");
+        return NO;
+    }
+    const uint64_t args[8] = {milliseconds, 0, 0, 0, 0, 0, 0, 0};
+    return RCDuoGeneralSubmit(RCDuoGeneralCommandRunLoop, NULL, 0, args, 0,
+                              NULL, 0, NULL, error);
 }
 
 BOOL krw_duo_general_call_address(uint64_t address, const uint64_t *args,

@@ -1557,6 +1557,52 @@ static bool ds_rect_near(const DSTCGRect *a, const DSTCGRect *b)
            fabs(a->width - b->width) < 1.0 && fabs(a->height - b->height) < 1.0;
 }
 
+// One attempt to give the catcher the page's size. The read-back decides, not
+// the setter's reply.
+static bool ds_size_catcher(uint64_t catcher, const DSTCGRect *bounds, bool byCenter, DSTCGRect *now)
+{
+    if (byCenter) {
+        DSTCGRect size = { 0, 0, bounds->width, bounds->height };
+        double center[2] = { bounds->x + bounds->width / 2, bounds->y + bounds->height / 2 };
+        r_msg2_main_raw(catcher, "setBounds:", &size, sizeof(size),
+                        NULL, 0, NULL, 0, NULL, 0);
+        r_msg2_main_raw(catcher, "setCenter:", center, sizeof(center),
+                        NULL, 0, NULL, 0, NULL, 0);
+    } else {
+        r_msg2_main_raw(catcher, "setFrame:", bounds, sizeof(*bounds),
+                        NULL, 0, NULL, 0, NULL, 0);
+    }
+    return ds_read_rect(catcher, "frame", now) && ds_rect_near(now, bounds);
+}
+
+// iOS 27 usually ignores a new size while Cyanide holds SpringBoard's main
+// thread. The only one seen to stick came right after its run loop had run
+// (log of 2026-12-27 14:23:31), so run it before each attempt. Returns the
+// method that worked, or NULL. *start: the first method to try, kept between
+// pages so later ones begin with what worked.
+static const char *ds_size_catcher_verified(uint64_t catcher, const DSTCGRect *bounds,
+                                            int *start, DSTCGRect *now)
+{
+    static const struct { const char *name; unsigned loopMS; bool byCenter; } methods[] = {
+        { "short pause",          250,  false },
+        { "short pause, center",  250,  true  },
+        { "long pause",           1500, false },
+    };
+    const int count = (int)(sizeof(methods) / sizeof(methods[0]));
+    if (!remote_call_duo_session_active())
+        return ds_size_catcher(catcher, bounds, false, now) ? "direct" : NULL;
+    for (int n = 0; n < count; n++) {
+        int m = (*start + n) % count;
+        if (remote_call_duo_session_lost(NULL)) return NULL;
+        bool ran = remote_call_run_main_loop(methods[m].loopMS);
+        if (ds_size_catcher(catcher, bounds, methods[m].byCenter, now)) {
+            *start = m;
+            return ran ? methods[m].name : "no pause";
+        }
+    }
+    return NULL;
+}
+
 // Give every Home Screen catcher its page's size again. On iOS 27 they were
 // all 0x0 after the layout steps, so no tap could reach them. Run this last.
 // Returns true when every catcher found covers its page.
@@ -1578,7 +1624,7 @@ bool darksword_tweak_double_tap_refit_in_session(void)
     }
     if (count > 32) count = 32;
 
-    int fine = 0, refitted = 0, failed = 0;
+    int fine = 0, refitted = 0, failed = 0, method = 0;
     for (uint64_t i = 0; i < count; i++) {
         uint64_t list = r_msg2_main(rootFC, "iconListViewAtIndex:", i, 0, 0, 0);
         if (!r_is_objc_ptr(list)) continue;
@@ -1593,13 +1639,11 @@ bool darksword_tweak_double_tap_refit_in_session(void)
             continue;
         }
         if (ds_rect_near(&was, &bounds)) { fine++; continue; }
-        r_msg2_main_raw(catcher, "setFrame:", &bounds, sizeof(bounds),
-                        NULL, 0, NULL, 0, NULL, 0);
-        // The read-back decides, not the setter's reply.
-        bool ok = ds_read_rect(catcher, "frame", &now) && ds_rect_near(&now, &bounds);
-        printf("[DST:LOCK] refit page[%llu]: %.0fx%.0f -> %.0fx%.0f of %.0fx%.0f%s\n", i,
+        const char *how = ds_size_catcher_verified(catcher, &bounds, &method, &now);
+        bool ok = how != NULL;
+        printf("[DST:LOCK] refit page[%llu]: %.0fx%.0f -> %.0fx%.0f of %.0fx%.0f (%s)\n", i,
                was.width, was.height, now.width, now.height, bounds.width, bounds.height,
-               ok ? "" : " (NOT verified)");
+               ok ? how : "NOT verified");
         if (ok) refitted++; else failed++;
     }
     printf("[DST:LOCK] refit: fine=%d refitted=%d failed=%d\n", fine, refitted, failed);

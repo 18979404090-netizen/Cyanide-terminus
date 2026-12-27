@@ -142,6 +142,9 @@ bool remote_call_duo_session_active(void);
 // restarted, or its main thread had to be given back. Calls fail until a new
 // session is opened. *restarted says which of the two it was.
 bool remote_call_duo_session_lost(bool *restarted);
+// A Duo session holds SpringBoard's main thread between calls. This lets its
+// run loop go for about milliseconds. False when that isn't possible.
+bool remote_call_run_main_loop(unsigned milliseconds);
 int remote_call_set_stable_timeout_floor_ms(int timeoutMS);
 RemoteCallInitFailure remote_call_last_init_failure(void);
 uint32_t remote_call_last_init_failure_pid(void);

@@ -215,6 +215,10 @@ FOUNDATION_EXPORT uint64_t krw_duo_general_session_generation(void);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_name(
     const char *name, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);
+/// Lets SpringBoard's main run loop run for about milliseconds (at most 4000).
+/// NO when this device or session can't do that; the session goes on.
+FOUNDATION_EXPORT BOOL krw_duo_general_run_loop(unsigned milliseconds,
+                                                NSError **error);
 FOUNDATION_EXPORT BOOL krw_duo_general_call_address(
     uint64_t address, const uint64_t * _Nullable args,
     uint64_t * _Nullable result, NSError **error);
