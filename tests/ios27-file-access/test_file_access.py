@@ -20,10 +20,17 @@ for sig in ("NSArray<NSDictionary *> *settings_root_list_directory(", "NSData *s
 assert "file_access_applies" not in body(settings, "static BOOL pm_with_launchd_session(")
 # Tools that still need more than /private/var/mobile stay off.
 gates = (ROOT / "ios27_availability.m").read_text()
-for tool in ("cleaner", "mobilegestalt", "callrecording", "homebar", "procmgr", "daemons", "sysinfo"):
+for tool in ("cleaner", "mobilegestalt", "callrecording", "homebar", "procmgr", "daemons"):
     assert f'@"{tool}":' in gates, tool
-for tool in ("filebrowser", "tendies"):
+for tool in ("filebrowser", "tendies", "sysinfo", "reboot"):
     assert f'@"{tool}":' not in gates, tool
+# App Switcher Grid is on, and doesn't hold the SpringBoard session open.
+assert "kSettingsAppSwitcherGridEnabled" not in gates
+assert re.search(r"\{ kSettingsAppSwitcherGridEnabled,.*NULL, NO, NO \},", settings)
+# System Info never starts a run by itself there and lists no apps.
+battery = body(settings, "void settings_battery_info_async(BOOL allowFullExploit,")
+assert "!allowFullExploit && file_access_applies()" in battery
+assert "return file_access_applies() ? SISectionApps : SISectionCount;" in (ROOT / "SystemInfoViewController.m").read_text()
 # The Home tab has its own File Browser button; it follows the same list.
 home = (ROOT / "installer/HomeViewController.m").read_text()
 assert 'available:!ios27_unavailable_tool(@"filebrowser")' in home

@@ -103,6 +103,9 @@ through hotd0g, so they need no exploit run. They reach folders under
 File Browser has been tried on a phone so far. The other file tools are disabled
 on iOS 27 for now.
 
+System Info works on iOS 27 without its app sizes list. Its battery details, and
+the Reboot button, need a Run since Cyanide was last opened.
+
 ### Settings → Lara
 
 Ideas from [lara](https://github.com/rooootdev/lara) by rooootdev, ported with

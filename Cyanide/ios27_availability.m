@@ -35,7 +35,6 @@ NSString *ios27_unavailable_key(NSString *enabledKey)
             kSettingsNSBarEnabled:           kLive,
             kSettingsNiceBarLiteEnabled:     kLive,
             kSettingsAxonLiteEnabled:        kLive,
-            kSettingsAppSwitcherGridEnabled: kLive,
             kSettingsGravityLiteEnabled:     kLive,
             kSettingsThemerEnabled:          kLive,
             kSettingsSnowBoardLiteEnabled:   kLive,
@@ -61,7 +60,6 @@ NSString *ios27_unavailable_section(NSInteger settingsSection)
         case SectionNSBar:           return ios27_unavailable_key(kSettingsNSBarEnabled);
         case SectionNiceBarLite:     return ios27_unavailable_key(kSettingsNiceBarLiteEnabled);
         case SectionAxonLite:        return ios27_unavailable_key(kSettingsAxonLiteEnabled);
-        case SectionAppSwitcherGrid: return ios27_unavailable_key(kSettingsAppSwitcherGridEnabled);
         case SectionGravityLite:     return ios27_unavailable_key(kSettingsGravityLiteEnabled);
         case SectionThemer:          return ios27_unavailable_key(kSettingsThemerEnabled);
         case SectionSnowBoardLite:   return ios27_unavailable_key(kSettingsSnowBoardLiteEnabled);
@@ -92,10 +90,8 @@ NSString *ios27_unavailable_tool(NSString *tool)
             return [NSString stringWithFormat:@"lara.%ld", (long)t];
         };
         blocked = @{
-            @"reboot":        kAdapt,
             @"procmgr":       kProcess,
             @"daemons":       kProcess,
-            @"sysinfo":       kProcess,
             @"cleaner":       kFiles,
             @"callrecording": kFiles,
             @"homebar":       kFiles,

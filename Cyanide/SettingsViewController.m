@@ -626,6 +626,8 @@ static NSString * const kSettingsFastLockXLiteRetryInterval = @"FastLockXLiteRet
 // so the two can never drift apart.
 NSString * const kSettingsRunKRWFailedMessage =
     @"Failed: kernel primitives were not acquired. Please try running chain again.";
+NSString * const kSettingsRunNeedsRestartMessage =
+    @"Restart your device, then run again.";
 
 // Auto-retry: when On, a chain run that fails to acquire KRW re-enters itself
 // instead of reporting failure, up to the attempt cap. Each attempt is an
@@ -1121,7 +1123,8 @@ static void settings_each_springboard_cleanup_entry(void (^block)(const Settings
         { kSettingsNSBarEnabled, "NSBar", settings_request_nsbar_stop, settings_stop_nsbar_registered, nsbar_forget_remote_state, settings_nsbar_running, YES, YES },
         { kSettingsNiceBarLiteEnabled, "NiceBar Lite", settings_request_nicebarlite_stop, settings_stop_nicebarlite_registered, nicebarlite_forget_remote_state, settings_nicebarlite_running, YES, YES },
         { kSettingsAxonLiteEnabled, "Axon Lite", settings_request_axonlite_stop, settings_stop_axonlite_registered, axonlite_forget_remote_state, settings_axonlite_running, YES, YES },
-        { kSettingsAppSwitcherGridEnabled, "App Switcher Grid", NULL, settings_stop_appswitchergrid_registered, appswitchergrid_forget_remote_state, NULL, YES, YES },
+        // BOTH NO: a one-time method swap that lives in SpringBoard on its own.
+        { kSettingsAppSwitcherGridEnabled, "App Switcher Grid", NULL, settings_stop_appswitchergrid_registered, appswitchergrid_forget_remote_state, NULL, NO, NO },
         // BOTH NO, like Hide Labels: the iPad Dock lives in SpringBoard on its
         // own and doesn't need the RemoteCall session pinned open (which left
         // the hijacked thread in SpringBoard; killing Cyanide then crashed it
@@ -8339,7 +8342,12 @@ void settings_battery_info_async(BOOL allowFullExploit,
                 message = @"Another action is already running. Try again when it has finished.";
             } else {
                 @try {
-                    if (settings_daemons_kernel_ready(allowFullExploit, &message)) {
+                    // iOS 27: never start a run for this unasked, on any device.
+                    BOOL ready = !allowFullExploit && file_access_applies()
+                        ? settings_ensure_kexploit_for_read()
+                        : settings_daemons_kernel_ready(allowFullExploit, &message);
+                    if (!ready && !message) message = kSettingsFullExploitRequiredMessage;
+                    if (ready) {
                         @synchronized (settings_rc_lock()) {
                             BOOL opened = !g_springboard_rc_ready;
                             if (!settings_ensure_springboard_remote_call_locked()) {
@@ -10290,8 +10298,9 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (needsKernelPrimitiveStage) {
                 settings_progress(&step, total, "Racing kernel allocator for r/w primitives");
                 if (!settings_ensure_kexploit()) {
-                    log_user("[RUN] Failed: kernel primitives were not acquired. Please try running chain again.\n");
-                    runCompletionMessage = kSettingsRunKRWFailedMessage;
+                    runCompletionMessage = terminus_backend_needs_restart()
+                        ? kSettingsRunNeedsRestartMessage : kSettingsRunKRWFailedMessage;
+                    log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
                     return;
                 }
                 log_user("[OK] Kernel r/w armed — injection staged.\n");
@@ -10769,8 +10778,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     NSString *sessionLost = nil;
                     settings_progress(&step, total, "Opening SpringBoard injection channel");
                     if (!settings_ensure_springboard_remote_call_locked()) {
-                        log_user("[RUN] Failed: could not open the SpringBoard control session. Please try installing tweaks again.\n");
-                        runCompletionMessage = @"Failed: could not open the SpringBoard control session. Please try installing tweaks again.";
+                        runCompletionMessage = terminus_backend_needs_restart()
+                            ? kSettingsRunNeedsRestartMessage
+                            : @"Failed: could not open the SpringBoard control session. Please try installing tweaks again.";
+                        log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
                         return;
                     }
                     log_user("[OK] SpringBoard channel open.\n");
@@ -16508,8 +16519,8 @@ static const BOOL kKernelToolsVerifiedOnMTE = NO;
 
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
-    // On iOS 27 the File Browser doesn't touch the kernel.
-    if (file_access_applies() && [row[@"custom"] isEqualToString:@"filebrowser"]) return NO;
+    // On iOS 27 neither reads kernel memory itself.
+    if (file_access_applies() && [@[ @"filebrowser", @"sysinfo" ] containsObject:row[@"custom"] ?: @""]) return NO;
     if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
     if (ios27_unavailable_tool(row[@"custom"])) return NO;   // shown, but disabled
     static NSSet<NSString *> *tools;

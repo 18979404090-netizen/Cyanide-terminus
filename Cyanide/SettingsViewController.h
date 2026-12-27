@@ -196,6 +196,9 @@ extern NSString * const kSettingsActionsDidCompleteMessageKey;
 // Completion message of the main chain run when the exploit stage fails to
 // acquire KRW. The progress UI matches on this to offer its Run Again button.
 extern NSString * const kSettingsRunKRWFailedMessage;
+// Completion message when only a device restart helps. The progress UI matches
+// on this to offer its Restart button in place of Run Again.
+extern NSString * const kSettingsRunNeedsRestartMessage;
 
 // Re-runs the chain in the same mode (full Apply vs pending-only) as the last
 // invocation. Used by the progress UI's Run Again button after a KRW failure.
