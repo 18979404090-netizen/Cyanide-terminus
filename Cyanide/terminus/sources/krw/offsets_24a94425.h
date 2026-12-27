@@ -413,6 +413,12 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                     KRWDuoSystemValueEquals("hw.machine", "iPhone13,4")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24B156")) {
             target = KRWDuoRemoteCallTarget24B156A14;
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone13,1") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,3") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone13,4")) &&
+                   KRWDuoSystemValueEquals("kern.osversion", "24B119")) {
+            target = KRWDuoRemoteCallTarget24B156A14;
         /* iPhone 17 Pro Max (iPhone18,2 / 24B156) — Terminus PR #8 by @elixss; unverified.
          * iPhone 17 Pro (iPhone18,1 / 24B156), same offsets — PR #26 by @KieranK07; unverified here. */
         } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone18,1") ||

@@ -167,6 +167,9 @@ Notes:
   came from a rcfinder draft against the full A14 24A446 reference. The
   A13-specific fields (threads 0x3f8, mach code 0x3b0, guard 0x5ec) were kept
   from the A13 layout. Not run on hardware.
+- All four A14 iPhone 12 variants also share the 24B119 kernelcache
+  (`5edba8ba…`); the rcfinder result matches 24B156, so they reuse
+  `24B156A14`. Not run on hardware.
 - All four A14 iPhone 12 variants also share the 24B156 kernelcache
   (`2f50ac8d…`). `rcfinder` gives PID hash `0xfffffff00adb4368`, the A14
   thread layout, and `task_shared_region_slide 0x4d4`; allproc/policy stay
