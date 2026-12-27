@@ -170,6 +170,20 @@ Notes:
 - All four A14 iPhone 12 variants also share the 24B119 kernelcache
   (`5edba8ba…`); the rcfinder result matches 24B156, so they reuse
   `24B156A14`. Not run on hardware.
+- The A15 iPhone 13 family has its own 24B156 and 24B119 kernel groups. On
+  24B156, `iPhone14,2`–`14,5` share `fed58902…a267`, `iPhone14,6` is
+  `7963edd8…cda4`, and `iPhone14,7`/`14,8` share `3bdfeb70…9b6b`. On 24B119
+  the corresponding SHAs are `eca347bf…5561`, `61b0a7e7…0974` and
+  `c81fb9d2…410a`. Each group gets its own target profile from
+  `target_profile.py`. The H18/template geometry follows the existing
+  same-build A15 row (`iPhone14,5` on 24B156, `iPhone14,4` on 24B119); that
+  is an assumption, not a hardware measurement. The 24B119 and 24B156
+  RemoteCall targets stay separate because the kernel SHAs differ, even
+  though rcfinder returns the same A15 fields and PID hashes per group
+  (`0xfffffff00adf42d8`, `0xfffffff00ae402d8`, `0xfffffff00add42d8`).
+  `task_shared_region_slide 0x648` was a low-confidence (2/10) draft value.
+  Allproc and platform policy stay zero. No A15 24B119/24B156 row has run
+  on hardware in Cyanide.
 - All four A14 iPhone 12 variants also share the 24B156 kernelcache
   (`2f50ac8d…`). `rcfinder` gives PID hash `0xfffffff00adb4368`, the A14
   thread layout, and `task_shared_region_slide 0x4d4`; allproc/policy stay
