@@ -19,7 +19,7 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone19,2", "24A446", "27.0.1", NEW, A20), ("iPhone19,4", "24A94425", "27.1", NEW, A20),
          ("iPhone19,4", "24A94232", "27.1", NEW, A20),
          ("iPhone15,3", "24B156", "27.2.1", NEW, None), ("iPhone15,3", "24B5089g", "27.2", NEW, None),
-         ("iPhone18,1", "24B156", "27.2.1", NEW, None), ("iPhone17,3", "24A446", "27.0.1", NEW, None)]
+         ("iPhone18,1", "24B156", "27.2.1", NEW, A19), ("iPhone17,3", "24A446", "27.0.1", NEW, None)]
 KEYS = dict(t_tro="off_thread_t_tro", ctid="off_thread_ctid", ast="off_thread_ast", threads="off_thread_task_threads_next",
             code="off_thread_mach_exc_info_code", guard="off_task_task_exc_guard", cpu="off_thread_machine_cpu_data", name="off_proc_p_name")
 # The iPad Air 5 is open to the kernel self-test only; that needs its address range.
