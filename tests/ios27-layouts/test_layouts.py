@@ -6,6 +6,7 @@ KEX = HERE.parent.parent / "Cyanide" / "kexploit"
 A13 = dict(t_tro=0x408, ctid=0x4d8, ast=0x424, threads=0x3f8, code=0x3b0, guard=0x5ec, cpu=0x1b0, name=0x55c, wide=0)
 A17 = dict(t_tro=0x410, ctid=0x4e8, ast=0x42c, threads=0x400, code=0x3b8, guard=0x614, cpu=0x1b8, name=0x55c, wide=0)
 A15 = A17   # the 13 Pro offsets have the same thread and task fields
+A16 = A17   # so do the iPhone 15 offsets
 A18 = dict(t_tro=0x418, ctid=0x4f0, ast=0x434, threads=0x408, code=0x3c0, guard=0x614, cpu=0x1b8, name=0x55c, wide=0)
 A19 = dict(t_tro=0x420, ctid=0x4f8, ast=0x43c, threads=0x410, code=0x3c8, guard=0x614, cpu=0x1b8, name=0x56d, wide=1)
 A20 = dict(t_tro=0x428, ctid=0x500, ast=0x444, threads=0x418, code=0x3d0, guard=0x614, cpu=0x1b8, name=0x56d, wide=1)
@@ -16,6 +17,8 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone17,1", "24A446", "27.0.1", NEW, A18), ("iPhone17,2", "24A446", "27.0.1", NEW, A18),
          ("iPhone17,3", "24A446", "27.0.1", NEW, A18),
          ("iPhone14,2", "24A446", "27.0.1", NEW, A15), ("iPhone14,3", "24A446", "27.0.1", NEW, A15),
+         ("iPhone15,2", "24A446", "27.0.1", NEW, A16), ("iPhone15,3", "24A446", "27.0.1", NEW, A16),
+         ("iPhone15,4", "24A446", "27.0.1", NEW, A16),
          ("iPhone18,1", "24A446", "27.0.1", NEW, A19), ("iPhone18,2", "24A446", "27.0.1", NEW, A19),
          ("iPhone18,3", "24A446", "27.0.1", NEW, A19),
          ("iPhone18,4", "24B156", "27.2.1", NEW, A19), ("iPhone18,4", "24A446", "27.0.1", NEW, A19),

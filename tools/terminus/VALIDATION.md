@@ -126,6 +126,9 @@ Terminus Offset Probe.
 | iPhone 17 (`iPhone18,3`) | 27.2.1 | `24B156` | yes (own block) | PR #34 | KRW proof + SpringBoard overlay on two boots |
 | iPhone Air (`iPhone18,4`) | 27.0.1 | `24A446` | yes (own block) | PR #48, Cheese333334/terminus-iphone-air | KRW proof and SpringBoard demo on the phone, outside Cyanide |
 | iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | yes (own block) | PR #38, Fluidity PR #4 | KRW proof and SpringBoard animation changes in Fluidity on the phone |
+| iPhone 15 (`iPhone15,4`) | 27.0.1 | `24A446` | yes (own block) | PR #51 | KRW proof and SpringBoard demo on the phone, outside Cyanide |
+| iPhone 14 Pro (`iPhone15,2`) | 27.0.1 | `24A446` | yes (`iPhone15,4` fields, own globals) | PR #40 | addresses run on the phone in Terminus with other ANE carriers; nothing in Cyanide |
+| iPhone 14 Pro Max (`iPhone15,3`) | 27.0.1 | `24A446` | yes (shares the `iPhone15,2` block and kernelcache) | PR #40 | none on this phone |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
 | iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | yes (shares the `iPhone17,1` profile, block and kernelcache) | Cyanide PR #10 | none on this phone; the PR author reports a SpringBoard session and a tweak on `iPhone17,1` |
@@ -143,7 +146,7 @@ Notes:
 - `iPhone18,4` / `24B156` takes its RemoteCall block from RomashkaTea/Fluidity PR #4.
   `rcfinder`, ported from `iPhone18,3` / 24B156 on Apple's exact kernelcache
   (sha256 `d2847124…c359270`), gives the same globals and thread fields.
-- Both `iPhone15,2` rows carry a kernel-R/W profile but **no RemoteCall offset
+- The `iPhone15,2` rows for 24B119 and 24B156 carry a kernel-R/W profile but **no RemoteCall offset
   table**, so SpringBoard tweaks cannot inject yet; kernel read/write and the
   offset probe run. RemoteCall offsets for these still have to be derived (see
   `tools/terminus/rcfinder`).
@@ -153,6 +156,10 @@ Notes:
   of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
   this build used a one-map zero and direct exact writes, which do not fit this
   ANE driver.
+- `iPhone15,2` and `iPhone15,3` / 24A446 share one kernelcache (sha256
+  `21a5fb87…271abb`). Its kernel and `AppleH11ANEInterface` have the same
+  LC_UUID as the `iPhone15,4`'s (sha256 `b508b34e…0071b2`), so the struct
+  offsets and ANE geometry are the same; its data segment sits 0x230000 lower.
 - `iPhone17,3` / 24A446 has the same kernelcache as `iPhone17,1` (sha256
   `fa07057b…876e5f95`), and its profile matched field for field except for the
   scratch address. It now uses that phone's scratch, which has been run.

@@ -26,10 +26,13 @@ TARGET_DEVICES = {
     "24B156H18Air": [("iPhone18,4", "24B156")],
     "24A446H18Air": [("iPhone18,4", "24A446")],
     "24A446H17Phone17_5": [("iPhone17,5", "24A446")],
-    "24A446H17Phone17_1": [("iPhone17,1", "24A446"), ("iPhone17,2", "24A446")],
+    "24A446H17Phone17_1": [("iPhone17,1", "24A446"), ("iPhone17,2", "24A446"),
+                           ("iPhone17,3", "24A446")],
     "24B91034": [("iPhone19,4", "24B91034")],
     "24A446ProMax": [("iPhone19,3", "24A446")],
-    "24A446H18Phone14": [("iPhone14,2", "24A446")],
+    "24A446H18Phone14": [("iPhone14,2", "24A446"), ("iPhone14,3", "24A446")],
+    "24A446Phone15": [("iPhone15,4", "24A446")],
+    "24A446Phone14Pro": [("iPhone15,2", "24A446"), ("iPhone15,3", "24A446")],
 }
 
 _NUM = r"(?:UINT64_C\()?(0x[0-9a-fA-F]+|\d+)(?:ULL|\))?"

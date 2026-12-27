@@ -296,6 +296,8 @@ typedef enum {
     KRWDuoRemoteCallTarget24B156H18_3,
     KRWDuoRemoteCallTarget24B156H18Air,
     KRWDuoRemoteCallTarget24A446H18Air,
+    KRWDuoRemoteCallTarget24A446Phone15,
+    KRWDuoRemoteCallTarget24A446Phone14Pro,
 } KRWDuoRemoteCallTarget;
 
 static inline int KRWDuoSystemValueEquals(const char *name,
@@ -386,6 +388,15 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                     KRWDuoSystemValueEquals("hw.machine", "iPhone14,3")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H18Phone14;
+        /* iPhone 15 (iPhone15,4 / 24A446) — Terminus PR #51 by @MakrSas. */
+        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone15,4") &&
+                   KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
+            target = KRWDuoRemoteCallTarget24A446Phone15;
+        /* iPhone 14 Pro and 14 Pro Max: identical 24A446 kernelcache. */
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone15,2") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone15,3")) &&
+                   KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
+            target = KRWDuoRemoteCallTarget24A446Phone14Pro;
         } else {
             target = KRWDuoRemoteCallTargetUnsupported;
         }
@@ -654,6 +665,96 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.pid_hash_descriptor = UINT64_C(0xfffffe000b837948);
             offsets.platform_task_policy = UINT64_C(0xfffffe0007ee0d88);
         });
+        return &offsets;
+    }
+
+    /* iPhone 15 (iPhone15,4 / 24A446) — Terminus PR #51 by @MakrSas; run on that phone
+     * in the Terminus demo, not with Cyanide. */
+    if (target == KRWDuoRemoteCallTarget24A446Phone15) {
+        static dispatch_once_t once;
+        static KRWDuoRemoteCallOffsets offsets;
+        dispatch_once(&once, ^{
+            offsets = kKRWDuoRemoteCallOffsets24A94425;
+            offsets.allproc = UINT64_C(0xfffffff00af58180);
+            offsets.pid_hash_descriptor = UINT64_C(0xfffffff00af97108);
+            offsets.platform_task_policy = 0;
+            // p_comm; the inherited 0x56d is p_name.
+            offsets.proc_name = 0x55c;
+            offsets.proc_task = 0;
+            offsets.thread_task_threads = 0x400;
+            offsets.thread_t_tro = 0x410;
+            offsets.thread_control_port = 0x448;
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
+            offsets.thread_mutex_lck_mtx_data = 0x438;
+            offsets.thread_ctid = 0x4e8;
+            offsets.thread_mach_exc_os_reason = 0x3b0;
+            offsets.thread_mach_exc_type = 0x3b4;
+            offsets.thread_mach_exc_code = 0x3b8;
+            offsets.thread_mach_exc_subcode = 0x3c0;
+            offsets.thread_ipc_active = 0x42b;
+            offsets.thread_ast = 0x42c;
+            offsets.thread_size = 0x5d0;
+            offsets.thread_zone_element_size = 0x7d0;
+            if (TerminusResolvedAllproc) offsets.allproc = TerminusResolvedAllproc;
+            if (TerminusResolvedPidHashDescriptor) offsets.pid_hash_descriptor = TerminusResolvedPidHashDescriptor;
+            if (TerminusResolvedPlatformTaskPolicy) offsets.platform_task_policy = TerminusResolvedPlatformTaskPolicy;
+        });
+        if (TerminusResolvedProcTaskOffset) {
+            offsets.proc_task = TerminusResolvedProcTaskOffset;
+        }
+        if (TerminusResolvedThreadTROOffset) {
+            offsets.thread_t_tro = TerminusResolvedThreadTROOffset;
+        }
+        if (TerminusResolvedThreadROTaskOffset) {
+            offsets.thread_ro_task = TerminusResolvedThreadROTaskOffset;
+        }
+        return &offsets;
+    }
+
+    /* iPhone 14 Pro and 14 Pro Max (iPhone15,2, iPhone15,3 / 24A446); not run with Cyanide. */
+    if (target == KRWDuoRemoteCallTarget24A446Phone14Pro) {
+        static dispatch_once_t once;
+        static KRWDuoRemoteCallOffsets offsets;
+        dispatch_once(&once, ^{
+            offsets = kKRWDuoRemoteCallOffsets24A94425;
+            // The same kernel build as iPhone15,4 / 24A446 (equal LC_UUID), its data
+            // segment 0x230000 lower: the same fields, with the globals moved by that much. The
+            // PID hash descriptor was also found in proc_find of the kernelcache.
+            offsets.allproc = UINT64_C(0xfffffff00ad28180);
+            offsets.pid_hash_descriptor = UINT64_C(0xfffffff00ad67108);
+            offsets.platform_task_policy = 0;
+            // p_comm; the inherited 0x56d is p_name.
+            offsets.proc_name = 0x55c;
+            offsets.proc_task = 0;
+            offsets.thread_task_threads = 0x400;
+            offsets.thread_t_tro = 0x410;
+            offsets.thread_control_port = 0x448;
+            offsets.thread_rop_pid = 0x1c8;
+            offsets.thread_jop_pid = 0x1d0;
+            offsets.thread_mutex_lck_mtx_data = 0x438;
+            offsets.thread_ctid = 0x4e8;
+            offsets.thread_mach_exc_os_reason = 0x3b0;
+            offsets.thread_mach_exc_type = 0x3b4;
+            offsets.thread_mach_exc_code = 0x3b8;
+            offsets.thread_mach_exc_subcode = 0x3c0;
+            offsets.thread_ipc_active = 0x42b;
+            offsets.thread_ast = 0x42c;
+            offsets.thread_size = 0x5d0;
+            offsets.thread_zone_element_size = 0x7d0;
+            if (TerminusResolvedAllproc) offsets.allproc = TerminusResolvedAllproc;
+            if (TerminusResolvedPidHashDescriptor) offsets.pid_hash_descriptor = TerminusResolvedPidHashDescriptor;
+            if (TerminusResolvedPlatformTaskPolicy) offsets.platform_task_policy = TerminusResolvedPlatformTaskPolicy;
+        });
+        if (TerminusResolvedProcTaskOffset) {
+            offsets.proc_task = TerminusResolvedProcTaskOffset;
+        }
+        if (TerminusResolvedThreadTROOffset) {
+            offsets.thread_t_tro = TerminusResolvedThreadTROOffset;
+        }
+        if (TerminusResolvedThreadROTaskOffset) {
+            offsets.thread_ro_task = TerminusResolvedThreadROTaskOffset;
+        }
         return &offsets;
     }
 

@@ -136,6 +136,8 @@ static BOOL RCIsOldKernelVALayout(void) {
         target == KRWDuoRemoteCallTarget24A446H17Phone17_5 ||
         target == KRWDuoRemoteCallTarget24A446H17Phone17_1 ||
         target == KRWDuoRemoteCallTarget24A446H18Phone14 ||
+        target == KRWDuoRemoteCallTarget24A446Phone15 ||
+        target == KRWDuoRemoteCallTarget24A446Phone14Pro ||
         target == KRWDuoRemoteCallTarget24B156A13;
 }
 static uint64_t RCVAMask(void) {
@@ -836,11 +838,13 @@ static krw_log_block_t gRCProcFindLogger;
  * proc + proc_task form the rest of the RemoteCall code uses.
  */
 static void RCDeriveProcTaskOffset(uint64_t proc) {
-    /* iPhone14,2 (Terminus PR #22) also ships proc_task = 0. */
-    if ((KRWDuoRemoteCallCurrentTarget() !=
-             KRWDuoRemoteCallTarget24A446H18Phone16 &&
-         KRWDuoRemoteCallCurrentTarget() !=
-             KRWDuoRemoteCallTarget24A446H18Phone14) ||
+    /* iPhone14,2 (Terminus PR #22), iPhone15,4 (PR #51) and the iPhone 14 Pro
+     * models also ship proc_task = 0. */
+    KRWDuoRemoteCallTarget target = KRWDuoRemoteCallCurrentTarget();
+    if ((target != KRWDuoRemoteCallTarget24A446H18Phone16 &&
+         target != KRWDuoRemoteCallTarget24A446H18Phone14 &&
+         target != KRWDuoRemoteCallTarget24A446Phone15 &&
+         target != KRWDuoRemoteCallTarget24A446Phone14Pro) ||
         TerminusResolvedProcTaskOffset != 0 || !RCIsKernelPointer(proc)) {
         return;
     }
@@ -9688,7 +9692,9 @@ static BOOL RCDuoRemotePhasePause(
      * (Terminus PR #21). */
     KRWDuoRemoteCallTarget duoTarget = KRWDuoRemoteCallCurrentTarget();
     if ((duoTarget == KRWDuoRemoteCallTarget24A446 ||
-         duoTarget == KRWDuoRemoteCallTarget24A446ProMax) &&
+         duoTarget == KRWDuoRemoteCallTarget24A446ProMax ||
+         duoTarget == KRWDuoRemoteCallTarget24A446Phone15 ||
+         duoTarget == KRWDuoRemoteCallTarget24A446Phone14Pro) &&
         [phase isEqualToString:@"phase-3-commit"]) {
         if (error) *error = RCError(170,
             @"24A446 final nested run loop is disabled");
