@@ -127,7 +127,7 @@ Terminus Offset Probe.
 | iPhone Air (`iPhone18,4`) | 27.2.1 | `24B156` | yes (own block) | PR #38, Fluidity PR #4 | KRW proof and SpringBoard animation changes in Fluidity on the phone |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2 | `24B119` | no | PR #37 | KRW proof on device (`capabilities=0xbff`) |
 | iPhone 14 Pro (`iPhone15,2`) | 27.2.1 | `24B156` | no | PR #37 | offsets-verified, on-device validation pending |
-| iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
+| iPhone 16 Pro Max (`iPhone17,2`) | 27.0.1 | `24A446` | yes (shares the `iPhone17,1` profile, block and kernelcache) | Cyanide PR #10 | none on this phone; the PR author reports a SpringBoard session and a tweak on `iPhone17,1` |
 | iPhone 16 Pro Max (`iPhone17,2`) | 27.2.1 | `24B156` | no | C4rl0sG fork | none — no device logs or evidence in the fork |
 
 Notes:
@@ -146,7 +146,11 @@ Notes:
   `tools/terminus/rcfinder`).
 - `iPhone15,2` is A16 (HWX subtype 6) and reuses the existing subtype-6
   carriers shared with `iPhone15,3`; no new templates were added.
-- `iPhone17,2` (16 Pro Max) came from the external
+- `iPhone17,2` / 24A446 uses the `iPhone17,1` / 24A446 values throughout: both
+  of Apple's kernelcaches have sha256 `fa07057b…876e5f95`. The fork's row for
+  this build used a one-map zero and direct exact writes, which do not fit this
+  ANE driver.
+- `iPhone17,2` / 24B156 (16 Pro Max) came from the external
   `C4rl0sG/Cyanide-terminus-16-pro-max` fork, **not** an upstream Terminus
   PR, and the fork carries no test logs or evidence record — treat it as the
   least trusted row here. A18 Pro, HWX subtype 9; `read_s9_template.hwx` is

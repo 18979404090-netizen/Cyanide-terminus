@@ -2468,21 +2468,24 @@ static const KRWTargetProfile kProfiles[] = {
         .zeroMapCount = 1,
     },
     {
-        // iPhone 16 Pro Max (iPhone17,2) / 24A446 — ported from the
-        // C4rl0sG/Cyanide-terminus-16-pro-max fork. UNVERIFIED: the fork
-        // carries no device test logs or evidence record, so these addresses
-        // are not confirmed. A18 Pro, HWX subtype 9, reusing the read_s9
-        // carrier (byte-identical to ours) and a new zero_s9_template.hwx
-        // (sha 9c04e4cf…). Kernel R/W only: no RemoteCall offsets ported, so
-        // SpringBoard tweaks stay gated.
+        // iPhone 16 Pro Max (iPhone17,2) / 24A446 — same kernelcache as the
+        // iPhone 16 Pro (iPhone17,1), SHA-256 fa07057b...5f95 on both of
+        // Apple's IPSWs, so every value is the iphone17,1-24A446 row's. That
+        // includes its two-map zero and composed exact writes, which this ANE
+        // driver (result at plane 93) needs. Not run on this phone yet.
         .identifier = "iphone17,2-24A446",
         .machine = "iPhone17,2",
         .build = "24A446",
-        .capabilities = KRWCapabilityBootKCRead | KRWCapabilityBootKCWrite |
-            KRWCapabilityUnalignedBufferIO | KRWCapabilityExactRelayRestore |
-            KRWCapabilityArbitraryMappedRead | KRWCapabilityArbitraryMappedWrite |
-            KRWCapabilityCrossQwordIO | KRWCapabilityCrossPageIO |
-            KRWCapabilityNeighborPreserving | KRWCapabilityNoTargetZero |
+        .capabilities = KRWCapabilityBootKCRead |
+            KRWCapabilityBootKCWrite |
+            KRWCapabilityUnalignedBufferIO |
+            KRWCapabilityExactRelayRestore |
+            KRWCapabilityTransientZeroWrite |
+            KRWCapabilityArbitraryMappedRead |
+            KRWCapabilityArbitraryMappedWrite |
+            KRWCapabilityCrossQwordIO |
+            KRWCapabilityCrossPageIO |
+            KRWCapabilityNeighborPreserving |
             KRWCapabilityPersistentLifecycle,
         .staticKernelBase = 0xfffffff00700c000ULL,
         .imageSize = 0x4994000ULL,
@@ -2522,11 +2525,11 @@ static const KRWTargetProfile kProfiles[] = {
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 =
             "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
-        .zeroTemplate = "zero_s9_template",
-        .zeroTemplateSize = 65536,
+        .zeroTemplate = "zero_s9_h18",
+        .zeroTemplateSize = 81920,
         .zeroTemplateSHA256 =
-            "9c04e4cff00cd8635cbf1cb25544193eb613a52d53461d7d3206fe166ff65cfe",
-        .zeroMapCount = 1,
+            "f47201b1cd41ebaa054c83a67688a7b49670194b7fd34c2721673653a415dd6f",
+        .zeroMapCount = 2,
     },
     {
         // iPhone 16 Pro Max (iPhone17,2) / 24B156 — ported from the

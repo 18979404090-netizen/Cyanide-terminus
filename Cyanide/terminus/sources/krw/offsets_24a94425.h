@@ -354,7 +354,10 @@ static inline KRWDuoRemoteCallTarget KRWDuoRemoteCallCurrentTarget(void)
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_5;
         /* iPhone 16 Pro (iPhone17,1 / 24A446) — PR #10 by @Danoninko; tested by its author. */
-        } else if (KRWDuoSystemValueEquals("hw.machine", "iPhone17,1") &&
+        /* iPhone 16 Pro Max (iPhone17,2): identical 24A446 kernelcache, same
+         * offsets; not run on that phone. */
+        } else if ((KRWDuoSystemValueEquals("hw.machine", "iPhone17,1") ||
+                    KRWDuoSystemValueEquals("hw.machine", "iPhone17,2")) &&
                    KRWDuoSystemValueEquals("kern.osversion", "24A446")) {
             target = KRWDuoRemoteCallTarget24A446H17Phone17_1;
         /* iPhone Air (iPhone19,4 / 24B91034) — Terminus PR #17 by @TheAndersMadsen; unverified. */
