@@ -41,19 +41,29 @@ Added to sources/krw/ (Cyanide-owned, not from this upstream commit):
   descriptor and the decoded RemoteCall stack layout. On a 42-bit kernel the
   Duo entry point now requires this resolved layout and the active socket
   carrier before touching the target. The same file provides the shared
-  effective legacy offset table: the live 42-bit fields overwrite the
-  per-device table, while fields upstream does not derive (VM/pmap, uthread,
-  sigacts, CPU accounting) retain the legacy values.
+  effective legacy offset table: the live fields overwrite the per-device
+  table for both 39- and 42-bit kernels where upstream proves them, while
+  fields upstream does not derive (VM/pmap, uthread, sigacts, CPU accounting)
+  retain the legacy values. The legacy table expects an unslid PID-hash
+  address, so the runtime descriptor has the boot slide removed.
 - duo_milestone.h, duo_milestone.m, duo_worker_io.h, duo_worker_io.m:
   Cyanide's persistent SpringBoard general-session overlay. Upstream's newer
-  RemoteCall engine, Legacy RemoteCall path and exception-action teardown are
-  not compiled into Cyanide in this Beta 5 pass. The overlay retains Cyanide's
+  RemoteCall orchestration engine and 39-bit Legacy RemoteCall path are not
+  compiled into Cyanide in this Beta 5 pass. The overlay retains Cyanide's
   general session, probes, MTE pointer handling, A13 TRO handling, watchdogs,
   hold limits and CPU-accounting hide. It was updated for upstream's
   single-call krw_init, private bulk API and socket carrier: the legacy worker
   does not open a bulk overlay on a socket target and routes its old max writes
-  through exact writes. The 39/42-bit pointer width and MTE decision now prefer
+  through exact writes. On 42-bit kernels the worker uses upstream's
+  generalized TRO stack-signature search instead of a fixed saved-SP offset;
+  the validated 39-bit compatibility path is retained. The 39/42-bit pointer
+  width and MTE decision now prefer
   the live resolver's kernel_va_bits. A13 SpringBoard sessions fail closed.
+  From upstream's newer Duo engine Cyanide took the null-port exception-action
+  teardown, the thread_ro exception-action port verification, the cleared-action
+  provenance check and the target machine-flag restore. A normal successful
+  one-shot or general-session end now clears the handler through XNU and does
+  not need a reboot when the clear and flag restore are proved.
 - offsets_24a94425.h: the legacy per-device RemoteCall offset table used by
   the overlay above and by Cyanide's TaskRop layer. Its accessor now returns
   the shared effective table that can be overlaid by rc_layout.m.

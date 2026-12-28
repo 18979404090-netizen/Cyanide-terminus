@@ -590,8 +590,15 @@ const KRWDuoRemoteCallOffsets *KRWDuoRemoteCallOffsetsEffective(void) {
         copied = YES;
     }
     const RCDemoLayout *layout = RCDemoCurrentLayout();
-    if (layout && layout->kernel_va_bits == 42) {
-        effective.pid_hash_descriptor = layout->pid_hash_descriptor;
+    if (layout && (layout->kernel_va_bits == 39 ||
+                   layout->kernel_va_bits == 42)) {
+        // The legacy table stores unslid addresses; its readers add the boot
+        // slide themselves. The live resolver returns a runtime address.
+        KRWInfo info = krw_info();
+        if (layout->pid_hash_descriptor > info.kernelSlide) {
+            effective.pid_hash_descriptor =
+                layout->pid_hash_descriptor - info.kernelSlide;
+        }
         effective.proc_list_next = layout->proc_list_next;
         effective.proc_ro = layout->proc_ro;
         effective.proc_pid = layout->proc_pid;
@@ -608,16 +615,24 @@ const KRWDuoRemoteCallOffsets *KRWDuoRemoteCallOffsetsEffective(void) {
         effective.task_threads = layout->task_threads;
         effective.task_itk_space = layout->task_itk_space;
         effective.task_exc_guard = layout->task_exc_guard;
-        effective.task_shared_region_slide =
-            layout->task_shared_region_slide;
+        if (layout->task_shared_region_slide != 0) {
+            effective.task_shared_region_slide =
+                layout->task_shared_region_slide;
+        }
         effective.thread_task_threads = layout->thread_task_threads;
         effective.thread_t_tro = layout->thread_t_tro;
         effective.thread_options = layout->thread_options;
         effective.thread_machine_flags = layout->thread_machine_flags;
         effective.thread_machine_kstackptr =
             layout->thread_machine_kstackptr;
-        effective.thread_rop_pid = layout->thread_rop_pid;
-        effective.thread_jop_pid = layout->thread_jop_pid;
+        // Upstream deliberately leaves these zero on 39-bit kernels, where
+        // the legacy table's values remain authoritative.
+        if (layout->thread_rop_pid != 0) {
+            effective.thread_rop_pid = layout->thread_rop_pid;
+        }
+        if (layout->thread_jop_pid != 0) {
+            effective.thread_jop_pid = layout->thread_jop_pid;
+        }
         effective.thread_mutex_lck_mtx_data =
             layout->thread_mutex_lck_mtx_data;
         effective.thread_ctid = layout->thread_ctid;

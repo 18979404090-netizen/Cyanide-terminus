@@ -45,8 +45,9 @@ class RemoteCallLayoutTests(unittest.TestCase):
         self.assertIn("const KRWDuoRemoteCallOffsets *KRWDuoRemoteCallOffsetsEffective(void)",
                       self.layout)
         self.assertIn("layout->kernel_va_bits == 42", self.layout)
-        self.assertIn("effective.pid_hash_descriptor = layout->pid_hash_descriptor;",
-                      self.layout)
+        self.assertIn("layout->kernel_va_bits == 39", self.layout)
+        self.assertIn("layout->pid_hash_descriptor > info.kernelSlide", self.layout)
+        self.assertIn("layout->pid_hash_descriptor - info.kernelSlide", self.layout)
         self.assertIn("effective.thread_ro_exc_actions =", self.layout)
         self.assertIn("effective.exception_action_size =", self.layout)
         self.assertIn("effective.tro_lock_return = layout->tro_lock_return;", self.layout)
@@ -80,6 +81,49 @@ class RemoteCallLayoutTests(unittest.TestCase):
         self.assertIn("terminus_backend_springboard_session_supported()", supported)
         start = body(self.selftest, "BOOL TerminusDuoGeneralSessionStartWithLogger(")
         self.assertIn("!terminus_backend_springboard_session_supported()", start)
+
+    def test_successful_session_end_clears_actions_through_xnu(self):
+        self.assertIn("static BOOL RCExceptionActionPortsAreClear(", self.duo)
+        self.assertIn("static BOOL RCClearTargetExceptionAction(", self.duo)
+        clear = self.duo[self.duo.index("static BOOL RCClearTargetExceptionAction("):]
+        self.assertIn("masks, MACH_PORT_NULL,", clear)
+        self.assertIn("EXCEPTION_STATE | MACH_EXCEPTION_CODES", clear)
+        self.assertIn("RCExceptionActionPortsAreClear(", clear)
+        self.assertIn("clearedActionPorts", clear)
+        cleanup = self.duo[self.duo.index("RCClearTargetExceptionAction(\n                selfTask"):]
+        self.assertIn("actionsMayBeInstalled = NO;", cleanup)
+        self.assertIn("handler_clear_failed", cleanup)
+        self.assertIn("if (!actionsMayBeInstalled) RCDestroyPort(exceptionPort);",
+                      self.duo)
+
+    def test_cleared_action_provenance_and_machine_flags_restore(self):
+        self.assertIn("BOOL originalActionPortsClear = YES;", self.duo)
+        self.assertIn("RCExceptionActionPortsAreClear(", self.duo)
+        self.assertIn("inheritedStaleActions = YES;", self.duo)
+        self.assertIn("RC DUO HANDLER allocated_actions=1 selected_ports=clear",
+                      self.duo)
+        self.assertIn("uint64_t restoredFlags = inheritedStaleActions ?", self.duo)
+        self.assertIn("targetOriginalMachineFlagsWord &", self.duo)
+        self.assertIn("machine_flags_restore_failed", self.duo)
+        self.assertIn("targetNoPtrauthEnabled = NO;", self.duo)
+
+    def test_legacy_direct_writes_skip_bulk_only_observed_path_on_socket(self):
+        write = self.duo[self.duo.index("static BOOL RCWrite64("):]
+        write = write[:write.index("static BOOL RCWriteMonotonicMax64(")]
+        self.assertIn("if (krw_uses_socket_carrier()) {", write)
+        self.assertIn("status = krw_kwrite64_exact(address, value);", write)
+        maxwrite = self.duo[self.duo.index("static BOOL RCWriteMonotonicMax64("):]
+        self.assertIn("krw_uses_socket_carrier() ?", maxwrite[:900])
+
+    def test_worker_uses_dynamic_tro_signature_for_42bit(self):
+        worker = (KRW / "duo_worker_io.m").read_text()
+        self.assertIn("static BOOL RCIOWorkerFindTROStackSignature(", worker)
+        self.assertIn("fp - kernelSP > 0x4000", worker)
+        self.assertIn("candidate == masks", worker)
+        signature = worker[worker.index("const BOOL kernel42 ="):]
+        self.assertIn("RCIOWorkerFindTROStackSignature(", signature[:900])
+        self.assertIn("RCIOWorkerA13TROSlot(", signature)
+        self.assertIn("kDuoWorkerTROStackSlot", signature)
 
 
 if __name__ == "__main__":

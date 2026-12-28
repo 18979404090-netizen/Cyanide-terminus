@@ -16,13 +16,13 @@ The app shows this beta as version 2.0.4. Beta 4 was 2.0.3.
 - **Socket carrier:** the newer core uses its persistent socket path for kernel reads and writes on supported targets. Cyanide's KASLR memory tuning and its kernelcache download retry/error reporting are kept.
 - **Kernelcache download:** Cyanide still downloads the exact-build kernelcache from Apple. The new core uses a new cache format, so the first run after updating downloads it again. The log still shows each failed attempt and the reason.
 - **Kernel read/write tested:** the new core passed the KASLR, carrier and kernel-header read test on an iPhone 11 Pro with iOS 27.2.1 and an iPhone 17 Pro Max with iOS 27.0.1.
-- **RemoteCall layout:** upstream's live layout resolver is included. On a 42-bit kernel it proves the process, task, thread, TRO and IPC relationships from the exact kernelcache and requires the socket carrier. The layout-only self-test passed on the iPhone 17 Pro Max with iOS 27.0.1 without installing an exception handler or dispatching target code.
+- **RemoteCall layout and teardown:** upstream's live layout resolver is included. On a 42-bit kernel it proves the process, task, thread, TRO and IPC relationships from the exact kernelcache and requires the socket carrier. The layout-only self-test passed on the iPhone 17 Pro Max with iOS 27.0.1. The 42-bit Duo one-shot and general-session self-tests also passed there, including two consecutive sessions; on normal session end the handler is cleared through XNU and the machine flags are restored, so the cleanup did not ask for a restart.
 
 ## Not finished in this beta
 
-- **Upstream RemoteCall engine not yet ported:** the live layout resolver is included, but SpringBoard RemoteCall and tweaks still use Cyanide's existing engine. Upstream's newer RemoteCall engine, its 39-bit Legacy RemoteCall path and its exception-action teardown are not part of this beta yet.
+- **Upstream RemoteCall orchestration not yet ported:** SpringBoard RemoteCall and tweaks still use Cyanide's existing orchestration layer. Upstream's newer RemoteCall engine and its 39-bit Legacy RemoteCall path are not part of this beta yet. The live layout resolver, 42-bit Duo handler teardown, stale-action handling and machine-flag restore are included.
 - **iPhone 11 family and SE (2nd generation):** the SpringBoard session is not supported on A13 in this build. Tools and tweaks that need that session are unavailable there; kernel read/write works. This corrects the device list in earlier beta notes.
-- **Other iPhones:** the new core and layout resolver have only been tested by Cyanide on the iPhone 11 Pro and iPhone 17 Pro Max. No tweak run was performed on the iPhone 17 Pro Max; treat tweak results on other models as unconfirmed.
+- **Other iPhones:** the new core, layout resolver and 42-bit Duo session path have only been tested by Cyanide on the iPhone 11 Pro and iPhone 17 Pro Max. No tweak run was performed on the iPhone 17 Pro Max; treat tweak results on other models as unconfirmed.
 
 ## Also in this beta
 
