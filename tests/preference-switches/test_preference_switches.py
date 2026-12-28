@@ -85,4 +85,7 @@ i = S.index("- (NSArray<NSDictionary *> *)parallaxRows"); page = S[i:S.index("- 
 i = S.index("- (void)runSwitchAction:"); act = S[i:S.index("\n}\n", i)]
 for a in re.findall(r'@"action": @"([\w-]+)"', page): assert f'isEqualToString:@"{a}"' in act, a
 assert 'if (row[@"switch"]) return;' in S      # choosing glass must not write or start anything
+# Liquid Glass: switched off for now, code kept.
+assert "#if CYANIDE_LIQUID_GLASS_AVAILABLE\n" in rows[gate:rows.index("@(SectionLiquidGlass)")]
+assert "#define CYANIDE_LIQUID_GLASS_AVAILABLE 0" in (CY / "tweaks/preference_switches.h").read_text()
 print("preference switches ok")

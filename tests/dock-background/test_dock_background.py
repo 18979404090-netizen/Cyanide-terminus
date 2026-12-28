@@ -26,7 +26,7 @@ void log_user(const char *f, ...) {}
 void ds_read_class_name(uint64_t o, char *b, size_t n) { *b = 0; }
 void darksword_journal_begin(int t) {}
 void ds_journal_record(NSString *t, uint64_t a, uint64_t b, uint64_t c, int d, uint64_t e, uint64_t f) { if (!hooks && held == BG && !hidden[BG]) marks++; }
-bool ds_force_method_zero(const char *c, const char *s) { assert(!strcmp(c, "UIView") && strstr(s, "sbh_applyDockGlass")); hooks++; return true; }
+bool ds_force_method_zero(const char *c, const char *s) { assert((!strcmp(c, "UIView") && strstr(s, "sbh_applyDockGlass")) || (!strcmp(c, "SBDockView") && !strcmp(s, "_applyGlass"))); hooks++; return true; }
 uint64_t r_class(const char *n) { return 1; }
 bool r_is_objc_ptr(uint64_t p) { return p != 0; }
 bool r_last_main_ok(void) { return true; }
@@ -59,7 +59,7 @@ static bool shown(void) { return parent[ICONS] == held && parent[held] == DOCK &
 MAIN = r'''
 int main(void) {
     reset(true);                                                     // iOS 27
-    assert(darksword_tweak_hide_dock_background_in_session() && marks == 1 && hooks == 2);
+    assert(darksword_tweak_hide_dock_background_in_session() && marks == 1 && hooks == 3);
     assert(held == PLAIN && shown() && !glass[PLAIN] && !parent[BG]);   // icons on a plain view, the glass one gone
     hooks = 0;                                                       // the undo restores the methods first
     assert(ds_set_dock_background_hidden(false) && glass[PLAIN] && shown());

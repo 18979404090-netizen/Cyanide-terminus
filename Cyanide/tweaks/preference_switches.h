@@ -13,6 +13,10 @@
 
 #import <Foundation/Foundation.h>
 
+// Liquid Glass is left out of Settings → Tweaks for now: "Dock Without Glass"
+// paints the dock grey. 1 brings it back.
+#define CYANIDE_LIQUID_GLASS_AVAILABLE 0
+
 typedef NS_ENUM(NSInteger, CYSwitchFile) {
     CYSwitchFileGlobal,    // SpringBoard's settings, through the global ones; needs a respring
     CYSwitchFileSharing,   // AirDrop; takes effect right away

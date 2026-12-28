@@ -11700,6 +11700,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
     BOOL targetParked = NO;
     BOOL postTargetQuiesced = NO;
     BOOL targetNoPtrauthEnabled = NO;
+    BOOL machineFlagsLeft = NO;
     RCDuoPACSigner pacSigner;
     RCInitializePACSigner(&pacSigner);
     RCDuoExceptionMessage firstException = {0};
@@ -12490,6 +12491,7 @@ cleanup:
                     @"RC DUO HANDLER machine_flags=0x%016llx restored=1",
                     restoredFlags);
             } else {
+                machineFlagsLeft = YES;
                 gRCDuoCleanupRequiresReboot = YES;
                 gRCDuoCleanupRebootTargetPID = springBoardPID;
                 RCLog(logger,
@@ -12610,7 +12612,7 @@ cleanup:
     // Everything but the handler was put back. The handler's receive right goes
     // with this process, and the next one's session replaces the dead handler:
     // seen on an iPhone18,2, same SpringBoard, new Cyanide process.
-    gRCDuoCleanupReopenSuffices = success && helpersReleased &&
+    gRCDuoCleanupReopenSuffices = success && helpersReleased && !machineFlagsLeft &&
         !gRCDuoHelperQuarantined && !targetParked && !injectionPatched &&
         !guardPatched && !guardFieldsPatched;
     if (!actionsMayBeInstalled) RCDestroyPort(exceptionPort);

@@ -1319,7 +1319,6 @@ static const NSInteger kSBCDefaultFirstPageIcons = 20;
 static const NSInteger kSBCDefaultOtherPageIcons = 25;
 static const BOOL kSBCDefaultAutoDockApp = YES;
 static NSString * const kSBCDefaultDockAppBundleID = @"com.fouadraheb.watusi";
-static NSString * const kSBCLegacyDockAppBundleID = @"net.whatsapp.WhatsApp";
 // Conservative seed values for the NanoRegistry editor. These represent the
 // current "newer watch" baseline without changing the legacy-watch gates.
 static const NSInteger kNanoDefaultMaxPairing       = 25;
@@ -3671,6 +3670,12 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason);
 
 static BOOL settings_prepare_for_restart_sync(BOOL reboot)
 {
+    // iOS 27: closing the SpringBoard session takes 5 to 8 s. A restart asked
+    // for through it comes before that, ends Cyanide with the kernel's socket
+    // queue still changed, and the kernel panics (sbflush). So clean up first
+    // and respring with the overlay; a reboot gets a longer delay.
+    const BOOL terminus = terminus_backend_target_supported();
+    const double rebootDelay = terminus ? 15.0 : kRebootDelay;
     const char *tag = reboot ? "[REBOOT]" : "[RESPRING]";
     uint64_t respringGeneration = reboot ? 0 : settings_arm_respring_generation();
     log_user("%s Stopping live sessions before %s.\n", tag, reboot ? "reboot" : "respring");
@@ -3686,7 +3691,8 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
     // A direct relaunch needs a SpringBoard session; open one if kernel
     // access is live or parked (never a full exploit run for this).
     if (!g_springboard_rc_ready) settings_restart_step(0.2f, @"Getting kernel ready", 0.5);
-    BOOL kernelReady = g_springboard_rc_ready || settings_ensure_kexploit_for_read();
+    BOOL kernelReady = g_springboard_rc_ready ||
+        ((reboot || !terminus) && settings_ensure_kexploit_for_read());
     if (kernelReady && !g_springboard_rc_ready) {
         // The activation settle window before SpringBoard can be opened is
         // the longest wait: fill the bar over it, as Location Services does.
@@ -3714,7 +3720,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
                 // time is no reason to refuse; it is logged.
                 if (!loopsStopped)
                     log_user("[REBOOT] A live tweak loop didn't stop in time; rebooting anyway.\n");
-                ASRemovalResult sched = reboot_schedule_in_session(kRebootDelay);
+                ASRemovalResult sched = reboot_schedule_in_session(rebootDelay);
                 if (sched != ASRemovalNotScheduled) {
                     rebootScheduled = YES;
                     scheduledNs = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
@@ -3723,7 +3729,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
                 }
             } else if (!loopsStopped) {
                 log_user("[RESPRING] A live tweak loop didn't stop in time; using the fallback respring.\n");
-            } else {
+            } else if (!terminus) {
                 ASRemovalResult sched = respring_schedule_in_session(kRespringDelay);
                 if (sched != ASRemovalNotScheduled) {
                     g_respring_scheduled = 1;
@@ -3748,7 +3754,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
     // from, so deinit must not strand a hijacked thread.
     pm_teardown_fastkill_session_for_terminate("pre-respring cleanup");
 
-    if (g_kexploit_done) {
+    if (g_kexploit_done || terminus_backend_is_active()) {
         bool parked = kexploit_terminal_cleanup();
         printf("[SETTINGS] pre-respring terminal KRW cleanup parked=%d\n", parked);
         g_kexploit_done = NO;
@@ -3762,7 +3768,7 @@ static BOOL settings_prepare_for_restart_sync(BOOL reboot)
         if (rebootScheduled) {
             double elapsed = (double)(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) - scheduledNs) / 1e9;
             log_user("[REBOOT] Cleanup complete after %.2fs; the device reboots %.1fs after the request.\n",
-                     elapsed, kRebootDelay);
+                     elapsed, rebootDelay);
         } else {
             log_user("[REBOOT] Could not ask the system to reboot: %s\n",
                      kernelReady ? "SpringBoard did not accept the request."
@@ -4037,6 +4043,9 @@ void settings_best_effort_termination_cleanup(const char *reason)
     BOOL locked = settings_acquire_actions_lock_wait("termination cleanup", 1500000);
     if (!locked) {
         log_user("[CLEANUP] Last-chance cleanup skipped because another operation is still active.\n");
+        // Still put the socket queue back: ending without that panics the
+        // kernel, which is worse than an operation that fails half-way.
+        if (terminus_backend_is_active()) (void)kexploit_terminal_cleanup();
         return;
     }
 
@@ -7449,6 +7458,58 @@ static void settings_keepalive_idle_watch(uint64_t generation, NSUInteger idleCh
     });
 }
 
+// iOS 27: kernel access changes a socket queue of this process, and only
+// krw_deinit puts it back. iOS ends a suspended app without telling it; the
+// kernel then closes that socket and panics (sbflush, uipc_socket2.c). So give
+// kernel access up before Cyanide is suspended, once nothing uses it.
+static const int64_t kTerminusBackgroundGraceSeconds = 10;   // short app switches keep it
+static _Atomic uint64_t g_terminus_background_generation = 0;
+
+static BOOL settings_terminus_close_if_idle(void)
+{
+    if (settings_try_claim_action_slot() != kSettingsLockFree) return NO;
+    BOOL closed = NO;
+    @try {
+        if (g_app_in_background && !g_springboard_rc_ready && !settings_cleanup_in_progress() &&
+            !settings_any_registered_live_loop_running() &&
+            remote_call_inflight_count() == 0 && remote_call_helper_unaccounted_count() == 0) {
+            closed = kexploit_terminal_cleanup();
+            g_kexploit_done = NO;
+            kutils_reset_self_cache();
+            settings_notify_remote_call_state_changed_preserving_applied(YES);
+            printf("[SETTINGS] background: kernel access closed=%d\n", closed);
+        }
+    } @finally {
+        settings_release_actions_lock();
+    }
+    return closed;
+}
+
+static void settings_terminus_close_for_background(void)
+{
+    if (!terminus_backend_is_active() || terminus_backend_is_helper_client()) return;
+    uint64_t generation = ++g_terminus_background_generation;
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    void (^endTask)(void) = ^{   // main queue only
+        if (task == UIBackgroundTaskInvalid) return;
+        [UIApplication.sharedApplication endBackgroundTask:task];
+        task = UIBackgroundTaskInvalid;
+    };
+    task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"Close kernel access"
+                                                      expirationHandler:^{
+        (void)settings_terminus_close_if_idle();
+        endTask();
+    }];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        sleep((unsigned)kTerminusBackgroundGraceSeconds);
+        // A run can outlast the grace time: wait for it, however long.
+        while (generation == g_terminus_background_generation && g_app_in_background &&
+               terminus_backend_is_active() && !settings_terminus_close_if_idle())
+            usleep(500000);
+        dispatch_async(dispatch_get_main_queue(), endTask);
+    });
+}
+
 void settings_application_did_enter_background(void)
 {
     // Round 21: refuse NEW own-process exception-port traps from this moment
@@ -7501,6 +7562,7 @@ void settings_application_did_enter_background(void)
     // Hold the window until Cyanide's in-flight RemoteCall ops have drained,
     // then release it (background queue; passive poll — no shared-state touch).
     settings_safe_detach_drain_and_end(safeDetach, "backgrounding");
+    settings_terminus_close_for_background();
 
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     BOOL themerLiveNeeded =
@@ -10332,15 +10394,6 @@ void settings_register_defaults(void)
         }
         [defaults setBool:YES forKey:kSettingsDockPadSplitMigration];
         [defaults synchronize];
-    }
-    NSString *selectedDockBundle = [defaults stringForKey:kSettingsSBCDockAppBundleID];
-    if ([selectedDockBundle isEqualToString:kSBCLegacyDockAppBundleID]) {
-        [defaults setObject:kSBCDefaultDockAppBundleID
-                    forKey:kSettingsSBCDockAppBundleID];
-        [defaults synchronize];
-        printf("[SETTINGS] SBC Dock app migrated %s -> %s\n",
-               kSBCLegacyDockAppBundleID.UTF8String,
-               kSBCDefaultDockAppBundleID.UTF8String);
     }
     settings_purge_legacy_access_auth();
     repotweaks_seed_default_repos();
@@ -15864,6 +15917,8 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 }
 
 #pragma mark Parallax, AirDrop and Liquid Glass
+// Liquid Glass is off for now (CYANIDE_LIQUID_GLASS_AVAILABLE): only its entry
+// in Settings → Tweaks is left out, the code stays.
 
 // The switches on the Liquid Glass page only choose; Apply writes them.
 static NSString * const kGlassChoicePrefix = @"GlassChoice.";
@@ -17632,7 +17687,9 @@ static const NSInteger kPasscodePreviewRow = 1;
     return [rows arrayByAddingObjectsFromArray:@[
         @{ @"title": @"Parallax",             @"icon": @"move.3d",           @"color": [UIColor systemIndigoColor], @"section": @(SectionParallax) },
         @{ @"title": @"AirDrop for Everyone", @"icon": @"dot.radiowaves.left.and.right", @"color": [UIColor systemBlueColor], @"section": @(SectionAirDrop) },
+#if CYANIDE_LIQUID_GLASS_AVAILABLE
         @{ @"title": @"Liquid Glass",         @"icon": @"drop.fill",         @"color": [UIColor systemCyanColor],   @"section": @(SectionLiquidGlass) },
+#endif
     ]];
 }
 

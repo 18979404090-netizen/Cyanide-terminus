@@ -1074,7 +1074,9 @@ static bool ds_set_dock_background_hidden(bool hidden)
     }
     ds_log_dock_parents(icons, view);
     // iOS sets the glass again when light/dark changes: make that do nothing.
-    bool kept = ds_force_method_zero("UIView", "sbh_applyDockGlassWithUserInterfaceStyle:") &&
+    // _applyGlass too: with "Dock Without Glass" it paints that view grey.
+    bool kept = ds_force_method_zero("SBDockView", "_applyGlass") &&
+                ds_force_method_zero("UIView", "sbh_applyDockGlassWithUserInterfaceStyle:") &&
                 ds_force_method_zero("UIView", "sbh_applyDockGlassWithGrouping:userInterfaceStyle:");
     bool ok = ds_replace_dock_glass_view(dock, view, icons);
     printf("[DST:DOCK] glass view replaced=%d stays removed=%d\n", ok, kept);

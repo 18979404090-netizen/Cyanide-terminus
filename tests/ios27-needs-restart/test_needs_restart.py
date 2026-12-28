@@ -13,13 +13,15 @@ def cut(head): return re.search(re.escape(head) + r".*?\n}\n", SRC, re.S)[0]
 MAIN = r"""
 #import <Foundation/Foundation.h>
 #import <stdbool.h>
-static bool supported = true, duo, reopen, used;
+static bool supported = true, duo, reopen, used, a13, a13Unsafe;
 static bool gTerminusCleanupIncomplete, gTerminusKASLRRestartRequired;
 static int gTerminusHelperClient;
 static bool terminus_backend_target_supported(void) { return supported; }
 static BOOL TerminusDuoCleanupRequiresReboot(void) { return duo; }
 static BOOL TerminusDuoCleanupReopenSuffices(void) { return duo && reopen; }
 static BOOL TerminusDuoSessionUsedUp(void) { return used; }
+static bool TerminusA13LegacyDevice(void) { return a13; }
+static bool TerminusA13LegacyNeedsRestart(void) { return a13Unsafe; }
 """ + cut("bool terminus_backend_needs_restart(void)") + cut("bool terminus_backend_needs_reopen(void)") + cut("bool terminus_backend_kaslr_restart_required(void)") + r"""
 #define CHECK_RESTART(want, what) do { bool got = terminus_backend_needs_restart(); \
     printf("%s restart: %s\n", got == (want) ? "ok  " : "FAIL", what); bad += got != (want); } while (0)
@@ -29,6 +31,9 @@ int main(void) { @autoreleasepool {
     int bad = 0;
     CHECK_RESTART(false, "nothing left behind");
     CHECK_REOPEN(false, "no session used");
+    a13Unsafe = true; CHECK_RESTART(false, "the A13 state means nothing on other phones");
+    a13 = true; CHECK_RESTART(true, "an A13 session ended badly");
+    a13 = a13Unsafe = false;
     gTerminusCleanupIncomplete = true;
     CHECK_RESTART(true, "krw_deinit could not restore the carrier");
     gTerminusCleanupIncomplete = false;
@@ -74,7 +79,7 @@ int main(void) { @autoreleasepool {
 ROOT = pathlib.Path(__file__).resolve().parents[2] / "Cyanide"
 duo = (ROOT / "terminus/sources/krw/duo_milestone.m").read_text()
 clean = duo[duo.index("    gRCDuoCleanupReopenSuffices = success"):].split(";")[0]
-for flag in ("helpersReleased", "!gRCDuoHelperQuarantined", "!targetParked", "!injectionPatched", "!guardPatched", "!guardFieldsPatched"):
+for flag in ("helpersReleased", "!machineFlagsLeft", "!gRCDuoHelperQuarantined", "!targetParked", "!injectionPatched", "!guardPatched", "!guardFieldsPatched"):
     assert flag in clean, flag
 run = (ROOT / "SettingsViewController.m").read_text()
 assert run.index("terminus_backend_needs_reopen()") < run.index('"Racing kernel allocator for r/w primitives"')
