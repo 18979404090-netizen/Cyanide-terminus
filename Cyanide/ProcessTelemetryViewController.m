@@ -94,8 +94,9 @@ static NSString *CNMetricSampleString(CyanideProcessMetricSample *sample)
 @interface CNProcRowCell : UITableViewCell
 @property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *detailLabel;
+@property (nonatomic, strong) UILabel *cpuLabel;
 @property (nonatomic, strong) UILabel *memoryLabel;
-- (void)configureWithProcess:(CyanideProcessInfo *)process;
+- (void)configureWithProcess:(CyanideProcessInfo *)process cpu:(nullable NSNumber *)cpu;
 @end
 
 @implementation CNProcRowCell
@@ -115,6 +116,10 @@ static NSString *CNMetricSampleString(CyanideProcessMetricSample *sample)
     _detailLabel.font = [UIFont systemFontOfSize:12];
     _detailLabel.textColor = UIColor.secondaryLabelColor;
     _detailLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    _cpuLabel = [UILabel new];
+    _cpuLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    _cpuLabel.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightMedium];
+    _cpuLabel.textAlignment = NSTextAlignmentRight;
     _memoryLabel = [UILabel new];
     _memoryLabel.translatesAutoresizingMaskIntoConstraints = NO;
     _memoryLabel.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
@@ -122,6 +127,7 @@ static NSString *CNMetricSampleString(CyanideProcessMetricSample *sample)
     _memoryLabel.textAlignment = NSTextAlignmentRight;
     [self.contentView addSubview:_nameLabel];
     [self.contentView addSubview:_detailLabel];
+    [self.contentView addSubview:_cpuLabel];
     [self.contentView addSubview:_memoryLabel];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -133,18 +139,25 @@ static NSString *CNMetricSampleString(CyanideProcessMetricSample *sample)
         [_detailLabel.bottomAnchor constraintEqualToAnchor:self.contentView.bottomAnchor constant:-8],
         [_detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_memoryLabel.leadingAnchor constant:-8],
         [_memoryLabel.trailingAnchor constraintEqualToAnchor:self.contentView.trailingAnchor constant:-32],
-        [_memoryLabel.centerYAnchor constraintEqualToAnchor:self.contentView.centerYAnchor],
+        [_memoryLabel.lastBaselineAnchor constraintEqualToAnchor:_detailLabel.lastBaselineAnchor],
+        [_cpuLabel.trailingAnchor constraintEqualToAnchor:_memoryLabel.trailingAnchor],
+        [_cpuLabel.widthAnchor constraintEqualToAnchor:_memoryLabel.widthAnchor],
+        [_cpuLabel.lastBaselineAnchor constraintEqualToAnchor:_nameLabel.lastBaselineAnchor],
         [_memoryLabel.widthAnchor constraintEqualToConstant:82],
     ]];
     return self;
 }
 
-- (void)configureWithProcess:(CyanideProcessInfo *)process
+- (void)configureWithProcess:(CyanideProcessInfo *)process cpu:(NSNumber *)cpu
 {
     self.nameLabel.text = process.displayName;
     self.detailLabel.text = [NSString stringWithFormat:@"PID %d · %lu threads",
         process.pid, (unsigned long)process.threadCount];
     self.memoryLabel.text = CNBytesString(process.footprintBytes);
+    self.cpuLabel.text = cpu != nil ? [NSString stringWithFormat:@"%.1f%%", cpu.doubleValue] : @"—";
+    // Busy processes stand out from the many idle ones.
+    self.cpuLabel.textColor = cpu.doubleValue >= 0.05 ? UIColor.labelColor : UIColor.tertiaryLabelColor;
+    self.cpuLabel.accessibilityLabel = cpu != nil ? [@"CPU " stringByAppendingString:self.cpuLabel.text] : nil;
 }
 @end
 
@@ -226,7 +239,8 @@ static CNProcDetailRow *CNRow(NSString *title, NSString *value)
 #pragma mark - Userspace Process Viewer
 
 typedef NS_ENUM(NSInteger, CNProcSort) {
-    CNProcSortPID = 0,
+    CNProcSortCPU = 0,
+    CNProcSortPID,
     CNProcSortName,
     CNProcSortMemory,
     CNProcSortThreads,
@@ -236,6 +250,8 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
 @property (nonatomic, strong, nullable) CyanideProcessTrace *trace;
 @property (nonatomic, copy) NSArray<CyanideProcessInfo *> *allProcesses;
 @property (nonatomic, copy) NSArray<CyanideProcessInfo *> *visibleProcesses;
+// By uniquePID, between the last two snapshots; empty after the first one.
+@property (nonatomic, copy) NSDictionary<NSNumber *, NSNumber *> *cpuPercent;
 @property (nonatomic, strong) UISearchController *searchController;
 @property (nonatomic, copy) NSString *filter;
 @property (nonatomic) CNProcSort sort;
@@ -265,7 +281,8 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
     self.allProcesses = @[];
     self.visibleProcesses = @[];
     self.filter = @"";
-    self.sort = CNProcSortPID;
+    self.sort = CNProcSortCPU;
+    self.cpuPercent = @{};
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 56;
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
@@ -395,7 +412,7 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
         initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh
                              target:self
                              action:@selector(captureSnapshot)];
-    self.refreshItem.enabled = !self.capturing;
+    [self updateRefreshItem];
     self.timerItem = [[UIBarButtonItem alloc]
         initWithImage:[UIImage systemImageNamed:@"timer"]
                 style:UIBarButtonItemStylePlain
@@ -403,7 +420,7 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
                action:@selector(showAutoRefreshOptions:)];
     self.timerItem.accessibilityLabel = @"Auto Refresh";
 
-    NSArray<NSString *> *sortTitles = @[@"PID", @"Name", @"Memory", @"Threads"];
+    NSArray<NSString *> *sortTitles = @[@"CPU", @"PID", @"Name", @"Memory", @"Threads"];
     NSMutableArray<UIMenuElement *> *sortElements = [NSMutableArray array];
     for (NSUInteger i = 0; i < sortTitles.count; ++i) {
         __weak typeof(self) weakSelf = self;
@@ -506,6 +523,13 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
     [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
 }
 
+// Off while auto refresh is on (it would only flicker with every capture);
+// otherwise off only while a capture is running.
+- (void)updateRefreshItem
+{
+    self.refreshItem.enabled = !self.capturing && [self autoRefreshInterval] <= 0.0;
+}
+
 - (void)stopAutoRefreshTimer
 {
     [self.autoRefreshTimer invalidate];
@@ -546,6 +570,7 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
             if (!strongSelf) return;
             [NSUserDefaults.standardUserDefaults
                 setDouble:seconds forKey:kProcessViewerAutoRefreshSecondsKey];
+            [strongSelf updateRefreshItem];
             [strongSelf startAutoRefreshTimerIfNeeded];
         }]];
     }
@@ -607,7 +632,7 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
 {
     if (self.capturing) return;
     self.capturing = YES;
-    self.refreshItem.enabled = NO;
+    [self updateRefreshItem];
     [self updateHeader];
     [self updateEmptyState];
     __weak typeof(self) weakSelf = self;
@@ -616,14 +641,18 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
         CyanideProcessViewerController *strongSelf = weakSelf;
         if (!strongSelf) return;
         strongSelf.capturing = NO;
-        strongSelf.refreshItem.enabled = YES;
+        [strongSelf updateRefreshItem];
         [strongSelf.refreshControl endRefreshing];
         if (trace) {
+            const BOOL first = strongSelf.trace == nil;
+            strongSelf.cpuPercent = CyanideProcessCPUPercent(strongSelf.allProcesses, trace.processes);
             strongSelf.trace = trace;
             strongSelf.allProcesses = trace.processes;
             log_user("[PROCVIEW] userspace snapshot: %lu processes\n",
                      (unsigned long)trace.processes.count);
             [strongSelf applyFilterAndSort];
+            // CPU use needs two snapshots, so take the second one right away.
+            if (first && strongSelf.viewerVisible) [strongSelf captureSnapshot];
         } else {
             log_user("[PROCVIEW] userspace capture failed: %s\n",
                      error.localizedDescription.UTF8String ?: "unknown");
@@ -658,6 +687,12 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
     }
     [filtered sortUsingComparator:^NSComparisonResult(CyanideProcessInfo *a, CyanideProcessInfo *b) {
         switch (self.sort) {
+            case CNProcSortCPU: {
+                const double cpuA = self.cpuPercent[@(a.uniquePID)].doubleValue;
+                const double cpuB = self.cpuPercent[@(b.uniquePID)].doubleValue;
+                if (cpuA != cpuB) return cpuA > cpuB ? NSOrderedAscending : NSOrderedDescending;
+                break;
+            }
             case CNProcSortPID:
                 if (a.pid != b.pid) return a.pid < b.pid ? NSOrderedAscending : NSOrderedDescending;
                 break;
@@ -739,7 +774,8 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
     CNProcRowCell *cell = [tableView dequeueReusableCellWithIdentifier:@"process"];
     if (!cell) cell = [[CNProcRowCell alloc] initWithStyle:UITableViewCellStyleDefault
                                           reuseIdentifier:@"process"];
-    [cell configureWithProcess:self.visibleProcesses[(NSUInteger)indexPath.row]];
+    CyanideProcessInfo *process = self.visibleProcesses[(NSUInteger)indexPath.row];
+    [cell configureWithProcess:process cpu:self.cpuPercent[@(process.uniquePID)]];
     return cell;
 }
 
@@ -755,9 +791,9 @@ typedef NS_ENUM(NSInteger, CNProcSort) {
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
     if (settings_kernel_process_viewer_available()) {
-        return @"Read-only userspace view. No kernel R/W is active. Force Quit requires the Kernel Viewer.\n\nCredits: abooodix0 for the SysMetricMeasurement research.";
+        return @"Read-only view that doesn't need kernel access. CPU is the use between the last two snapshots; 100% is one full core. The total at the top covers all cores. Force Quit requires the Kernel Viewer.\n\nCredits: abooodix0 for the SysMetricMeasurement research.";
     }
-    return @"Read-only userspace view. No kernel R/W is active.\n\nCredits: abooodix0 for the SysMetricMeasurement research.";
+    return @"Read-only view that doesn't need kernel access. CPU is the use between the last two snapshots; 100% is one full core. The total at the top covers all cores.\n\nCredits: abooodix0 for the SysMetricMeasurement research.";
 }
 
 @end

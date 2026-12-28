@@ -97,6 +97,24 @@
 		<string>別の位置情報サービスのリクエストが先に届きました。</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>新しい位置情報サービスのリクエストに置き換えられました。</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>クラッシュログの読み取りにはカーネルアクセスが必要です。ここをタップしてTerminusを実行してください。</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>SpringBoardに接続中です。1分ほどかかることがあります。Cyanideを開いたままにしてください。</string>
+		<key>Reading the current value…</key>
+		<string>現在の値を読み取り中…</string>
+		<key>Allow Updates Again</key>
+		<string>アップデートを再び許可</string>
+		<key>Block Updates</key>
+		<string>アップデートをブロック</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>アップデートが再び許可されました。完了するにはデバイスを再起動してください。</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>再起動後にアップデートがブロックされます。すでに表示されているアップデートのメッセージは残ることがあります。</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>アップデートはブロックされています。次回の再起動から有効になります。</string>
+		<key>Updates are not blocked.</key>
+		<string>アップデートはブロックされていません。</string>
 		<key>System Cleanup</key>
 		<string>システムクリーンアップ</string>
 		<key>The Location Services request was superseded before it finished.</key>

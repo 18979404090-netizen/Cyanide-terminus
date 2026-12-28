@@ -20,9 +20,9 @@ def body(text, signature):
 gates = (CY / "ios27_availability.m").read_text()
 for section in ("SectionOTA", "SectionSupervision", "SectionNanoRegistry"):
     assert section not in gates, f"{section} should be unlocked on iOS 27"
-for tool in ("callrecording", "mobilegestalt"):
+for tool in ("callrecording", "mobilegestalt", "cleaner", "daemons"):
     assert f'@"{tool}":' not in gates, f"{tool} should be unlocked on iOS 27"
-for tool in ("homebar", "cleaner", "kernelprocmgr", "daemons"):
+for tool in ("homebar", "kernelprocmgr"):
     assert f'@"{tool}":' in gates, f"{tool} must stay gated until verified"
 
 # Terminus root-token escape replaces the legacy in-place extension rewrite on

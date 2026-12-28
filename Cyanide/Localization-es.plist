@@ -97,6 +97,24 @@
 		<string>Otra solicitud de localización llegó antes.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Una solicitud de localización más reciente reemplazó a esta.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Los registros de fallos solo se pueden leer con acceso al kernel. Toca aquí para ejecutar Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Conectando con SpringBoard. Puede tardar alrededor de un minuto. Mantén Cyanide abierto.</string>
+		<key>Reading the current value…</key>
+		<string>Leyendo el valor actual…</string>
+		<key>Allow Updates Again</key>
+		<string>Volver a permitir actualizaciones</string>
+		<key>Block Updates</key>
+		<string>Bloquear actualizaciones</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Las actualizaciones vuelven a estar permitidas. Reinicia el dispositivo para terminar.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Las actualizaciones se bloquearán tras reiniciar. Un aviso de actualización que ya se muestra puede permanecer.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Las actualizaciones están bloqueadas. Se aplica a partir del próximo reinicio.</string>
+		<key>Updates are not blocked.</key>
+		<string>Las actualizaciones no están bloqueadas.</string>
 		<key>System Cleanup</key>
 		<string>Limpieza del sistema</string>
 		<key>The Location Services request was superseded before it finished.</key>

@@ -278,6 +278,8 @@ BOOL settings_apply_passcode_theme_now(BOOL apply);
 // or nil when the build carries none. The Home screen's What's New card.
 NSDictionary *settings_latest_changelog_entry(void);
 
+// The source reported when the values come from iOS's battery log.
+extern NSString * const kSettingsBatterySourceLog;
 void settings_run_actions(void);
 void settings_run_pending_actions(void);
 // A pending-only run limited to these enabling keys: other enabled tweaks

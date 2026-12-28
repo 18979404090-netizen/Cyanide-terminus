@@ -97,6 +97,24 @@
 		<string>Başka bir Konum Servisleri isteği önce geldi.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Daha yeni bir Konum Servisleri isteği bunun yerini aldı.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Çökme günlükleri yalnızca çekirdek erişimiyle okunabilir. Terminus'u çalıştırmak için buraya dokunun.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>SpringBoard'a bağlanılıyor. Bu yaklaşık bir dakika sürebilir. Cyanide'ı açık tutun.</string>
+		<key>Reading the current value…</key>
+		<string>Geçerli değer okunuyor…</string>
+		<key>Allow Updates Again</key>
+		<string>Güncellemelere Yeniden İzin Ver</string>
+		<key>Block Updates</key>
+		<string>Güncellemeleri Engelle</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Güncellemelere yeniden izin verildi. Tamamlamak için aygıtı yeniden başlatın.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Güncellemeler yeniden başlatmanın ardından engellenir. Zaten gösterilen bir güncelleme mesajı kalabilir.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Güncellemeler engellendi. Bir sonraki yeniden başlatmadan itibaren geçerlidir.</string>
+		<key>Updates are not blocked.</key>
+		<string>Güncellemeler engellenmiyor.</string>
 		<key>System Cleanup</key>
 		<string>Sistem Temizliği</string>
 		<key>The Location Services request was superseded before it finished.</key>

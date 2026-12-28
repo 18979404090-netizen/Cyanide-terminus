@@ -97,6 +97,24 @@
 		<string>另一个定位服务请求先到达。</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>此请求已被更新的定位服务请求取代。</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>只有获得内核访问权限才能读取崩溃日志。轻点此处运行 Terminus。</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>正在连接 SpringBoard，可能需要约一分钟。请保持 Cyanide 打开。</string>
+		<key>Reading the current value…</key>
+		<string>正在读取当前值…</string>
+		<key>Allow Updates Again</key>
+		<string>重新允许更新</string>
+		<key>Block Updates</key>
+		<string>阻止更新</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>已重新允许更新。请重启设备以完成。</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>重启后将阻止更新。已显示的更新提示可能会保留。</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>更新已被阻止。从下次重启开始生效。</string>
+		<key>Updates are not blocked.</key>
+		<string>更新未被阻止。</string>
 		<key>System Cleanup</key>
 		<string>系统清理</string>
 		<key>The Location Services request was superseded before it finished.</key>

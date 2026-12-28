@@ -94,12 +94,9 @@ NSString *ios27_unavailable_tool(NSString *tool)
         blocked = @{
             // The Process Viewer reads no kernel memory; Force Quit's does.
             @"kernelprocmgr": kProcess,
-            @"daemons":       kProcess,
-            // Still needs rootfs page-cache writes (Hide Home Bar) or
-            // verified process-list + container access on MTE (Cleaner).
-            // Call Recording Sound, MobileGestalt, Daemon Manager (non-MTE)
-            // and 3-App Limit use Terminus root tokens / APFS inode writes.
-            @"cleaner":       kAdapt,
+            // Still needs rootfs page-cache writes. Call Recording Sound,
+            // MobileGestalt, Daemon Manager, System Cleanup and 3-App Limit
+            // use Terminus root tokens / APFS inode writes.
             @"homebar":       kFiles,
             // These attach to other processes or rewrite system font pages.
             lara(LaraToolJIT):         kProcess,
@@ -108,13 +105,5 @@ NSString *ios27_unavailable_tool(NSString *tool)
             lara(LaraToolSpringBoard): kAdapt,
         };
     });
-    // Daemon Manager's plist read/write uses Terminus root tokens and the
-    // verified in-place writer. Its live-PID column stays "status unknown" on
-    // iOS 27 (no unverified procmgr_list walk), so only MTE chips stay gated.
-    if ([tool isEqualToString:@"daemons"] && !gKernelUsesMTE) return nil;
-    // Cache Cleaner on iOS 27 cleans Crash Logs via Terminus root tokens +
-    // APFS dir-mode widening without a process walk; it lists no apps there
-    // (WQ Files cleans app caches). MTE stays gated.
-    if ([tool isEqualToString:@"cleaner"] && !gKernelUsesMTE) return nil;
     return blocked[tool];
 }

@@ -13,8 +13,8 @@
 #import "../tweaks/remote_objc.h"
 #import "../LogTextView.h"
 
-static NSString * const kGitHubIssuesURL = @"https://github.com/kolbicz/cyanide/issues";
-static NSString * const kGitHubRepoURL   = @"https://github.com/kolbicz/cyanide";
+static NSString * const kGitHubIssuesURL = @"https://github.com/kolbicz/Cyanide-terminus/issues";
+static NSString * const kGitHubRepoURL   = @"https://github.com/kolbicz/Cyanide-terminus";
 
 static const CGFloat kMargin = 20.0;
 

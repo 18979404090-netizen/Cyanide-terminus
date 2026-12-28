@@ -756,6 +756,16 @@ static BOOL cleaner_system_only(void)
     return file_access_applies();
 }
 
+// Whether this screen's folders can be read. iOS 27: ordinary file access
+// doesn't reach the crash logs, only the root access Terminus opens does.
+static BOOL cleaner_access_open(void)
+{
+    return cleaner_system_only() ? terminus_sbx_is_escaped() : settings_filesystem_access_available();
+}
+
+static NSString * const kCleanerNeedsTerminusMessage =
+    @"Crash logs can only be read with kernel access. Tap here to run Terminus.";
+
 static NSString *cleaner_title(void)
 {
     return cleaner_system_only() ? @"System Cleanup" : @"Cache Cleaner";
@@ -926,7 +936,9 @@ static BOOL cleaner_intro_accepted(void)
     // Start right away, not after the push animation: the card shows what's
     // happening from the first frame. On first open the explanation comes
     // first; nothing is read until it is accepted.
-    if (cleaner_intro_accepted() && !self.accessReady && !self.loading) [self ensureAccessAllowingFullExploit:NO];
+    // System Cleanup may ask to run Terminus, which has to wait for the screen.
+    if (!cleaner_system_only() && cleaner_intro_accepted() && !self.accessReady && !self.loading)
+        [self ensureAccessAllowingFullExploit:NO];
 }
 
 - (void)viewDidAppear:(BOOL)animated
@@ -935,7 +947,11 @@ static BOOL cleaner_intro_accepted(void)
     self.cleanerVisible = YES;
     cleaner_suppress_popup_bar(self, YES);
     [self cleaner_scheduleStaleScanIfNeeded];
-    if (cleaner_intro_accepted() && !self.accessReady && !self.loading) [self ensureAccessAllowingFullExploit:NO];
+    if (cleaner_intro_accepted() && !self.accessReady && !self.loading) {
+        // Already declined or failed here: only look again, don't ask again.
+        if (cleaner_system_only()) [self ensureSystemAccessAsking:self.accessMessage == nil];
+        else [self ensureAccessAllowingFullExploit:NO];
+    }
     [self showIntroIfNeeded];
 }
 
@@ -1007,7 +1023,7 @@ static BOOL cleaner_intro_accepted(void)
     BOOL foreground = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     if (!cleaner_scan_should_restart(self.scanStale, self.loading, self.cleaning,
                                      self.cleanerVisible, foreground, self.accessReady)) return;
-    if (!settings_filesystem_access_available()) {
+    if (!cleaner_access_open()) {
         [self reloadData];
         return;
     }
@@ -1265,8 +1281,9 @@ static BOOL cleaner_intro_accepted(void)
 // exploit run only after asking (it can reboot A18/M4 devices).
 - (void)ensureAccessAllowingFullExploit:(BOOL)allowFullExploit
 {
+    if (cleaner_system_only()) { [self ensureSystemAccessAsking:YES]; return; }
     if (self.loading) return;
-    if (settings_filesystem_access_available()) {
+    if (cleaner_access_open()) {
         self.accessReady = YES;
         [self reloadData];
         return;
@@ -1301,6 +1318,82 @@ static BOOL cleaner_intro_accepted(void)
     });
 }
 
+// iOS 27. Root access from an earlier run since the last restart is reused;
+// otherwise "Run Terminus?" comes first and the scan starts after the run.
+- (void)ensureSystemAccessAsking:(BOOL)ask
+{
+    if (self.loading) return;
+    if (cleaner_access_open()) {
+        self.accessReady = YES;
+        [self reloadData];
+        return;
+    }
+    self.accessReady = NO;
+    self.loading = YES;
+    self.phase = CYCleanerPhaseAccess;
+    self.scanName = nil;
+    [self.tableView reloadData];
+    [self updateControls];
+    [self openSystemAccessThen:^(CleanerViewController *cleaner, BOOL open, NSString *message) {
+        if (open) [cleaner finishSystemAccess:YES message:nil];
+        else if (ask) [cleaner askToRunTerminusTriesLeft:10];
+        else [cleaner finishSystemAccess:NO message:kCleanerNeedsTerminusMessage];
+    }];
+}
+
+- (void)openSystemAccessThen:(void (^)(CleanerViewController *cleaner, BOOL open, NSString *message))done
+{
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSString *message = nil;
+        BOOL open = terminus_sbx_escape(&message);
+        if (!open) log_user("[CLEANER] crash log folders not open: %s\n", (message ?: @"unknown").UTF8String);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            typeof(self) self = weakSelf;
+            if (self) done(self, open, message);
+        });
+    });
+}
+
+// Waits for the explanation to finish closing: an alert presented during that
+// would never appear, and the screen would keep loading.
+- (void)askToRunTerminusTriesLeft:(NSInteger)tries
+{
+    if (!self.cleanerVisible || tries <= 0) {
+        [self finishSystemAccess:NO message:kCleanerNeedsTerminusMessage];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    if (self.presentedViewController) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+            [weakSelf askToRunTerminusTriesLeft:tries - 1];
+        });
+        return;
+    }
+    settings_ensure_explicit_krw_async(self, cleaner_title(), ^(BOOL ready) {
+        if (!ready) {
+            [weakSelf finishSystemAccess:NO message:kCleanerNeedsTerminusMessage];
+            return;
+        }
+        [weakSelf openSystemAccessThen:^(CleanerViewController *cleaner, BOOL open, NSString *message) {
+            [cleaner finishSystemAccess:open message:message ?: @"Filesystem access is not available."];
+        }];
+    });
+}
+
+- (void)finishSystemAccess:(BOOL)open message:(NSString *)message
+{
+    self.loading = NO;
+    self.accessReady = open;
+    self.accessMessage = open ? nil : message;
+    if (open) {
+        [self reloadData];
+        return;
+    }
+    [self.tableView reloadData];
+    [self updateControls];
+}
+
 - (void)refreshPulled:(UIRefreshControl *)sender
 {
     (void)sender;
@@ -1316,7 +1409,7 @@ static BOOL cleaner_intro_accepted(void)
 - (void)reloadData
 {
     if (self.loading || self.cleaning) return;
-    if (!self.accessReady || !settings_filesystem_access_available()) {
+    if (!self.accessReady || !cleaner_access_open()) {
         [self ensureAccessAllowingFullExploit:NO];
         return;
     }

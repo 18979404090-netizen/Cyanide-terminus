@@ -41,8 +41,8 @@ tokens for `/` and `/private/var` plus APFS inode owner/mode writes, so they edi
 data-volume files rather than the sealed system volume. They are enabled in the
 UI but **not yet tested on a physical device** (see
 [FILE-BASED-TWEAKS-PLAN.md](FILE-BASED-TWEAKS-PLAN.md) for verification steps and
-remaining tools). Hide Home Bar remains off on iOS 27 for now; System Cleanup
-(Cache Cleaner on older iOS) and Daemon Manager are off on iPhone 17 and later.
+remaining tools). Hide Home Bar remains off on iOS 27 for now. Block Updates
+in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
 
 ### Home Screen
 
@@ -145,7 +145,7 @@ These write a file or setting once, so they are not in the Installer.
 | **Lock Screen Duration** | Keep the lock screen awake longer |
 | **Automation Banners** | Hide Shortcuts' "Running your automation" banner |
 | **Passcode Style** | Custom Lock Screen passcode keypad artwork |
-| **OTA Updates** | Enable or disable over-the-air system updates. Hidden where iOS 27 forces its update services on |
+| **OTA Updates** | Enable or disable over-the-air system updates. Where iOS 27 forces its update services on, it blocks their update checks instead |
 | **Watch Pairing** | Pair a newer watch or revive an older one |
 | **Call Recording Sound** | Silence disclosure start/stop sounds |
 | **Hide Home Bar** | Hide the bottom home indicator, until the next reboot |
@@ -218,7 +218,7 @@ Some of its information may be outdated.
 <summary>Archived project README</summary>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kolbicz/cyanide/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
+  <img src="https://raw.githubusercontent.com/kolbicz/Cyanide-terminus/main/Cyanide/Assets.xcassets/AppIcon.appiconset/icon-ios-1024x1024.png" alt="Cyanide" width="160">
 </p>
 
 <h1 align="center">Cyanide</h1>
@@ -313,6 +313,9 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
 
 - **Disable OTA Updates**: toggles the launchd OTA `disabled.plist` to block or
   unblock update prompts. Persists across reboots.
+- **Block Updates** (iOS 27, where the update services can't be turned off):
+  gives them an invalid update address and audience. Works after a restart and
+  can also stop other Apple downloads. **Allow Updates Again** undoes it.
 - **Supervision** (Settings → Supervision): Activate / Deactivate set the
   `IsSupervised` flag in the configuration profiles'
   `CloudConfigurationDetails.plist`, with "Cyanide" as the organization. No
@@ -417,6 +420,7 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 - [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
 - [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
 - [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (`lostfnm`): file access on iOS 27 without the exploit, taken from [WQ Files](https://github.com/kolbicz/WQFiles) (GPL-3.0-or-later).
+- [Stasis](https://github.com/forcequitOS/Stasis) by `forcequitOS` (MIT, © 2025 Taj • forcequitOS), based on OTADisabler by `ichitaso`: the settings Block Updates uses on iOS 27.
 - [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by `abooodix0`: the research behind the Process Viewer, which reads processes without kernel access.
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).

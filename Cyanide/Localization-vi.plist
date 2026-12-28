@@ -97,6 +97,24 @@
 		<string>Một yêu cầu Dịch vụ định vị khác đã đến trước.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Một yêu cầu Dịch vụ định vị mới hơn đã thay thế yêu cầu này.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Chỉ có thể đọc nhật ký sự cố khi có quyền truy cập kernel. Chạm vào đây để chạy Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Đang kết nối với SpringBoard. Có thể mất khoảng một phút. Hãy giữ Cyanide mở.</string>
+		<key>Reading the current value…</key>
+		<string>Đang đọc giá trị hiện tại…</string>
+		<key>Allow Updates Again</key>
+		<string>Cho phép cập nhật trở lại</string>
+		<key>Block Updates</key>
+		<string>Chặn cập nhật</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Đã cho phép cập nhật trở lại. Hãy khởi động lại thiết bị để hoàn tất.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Cập nhật sẽ bị chặn sau khi khởi động lại. Thông báo cập nhật đang hiển thị có thể vẫn còn.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Cập nhật đã bị chặn. Có hiệu lực từ lần khởi động lại tiếp theo.</string>
+		<key>Updates are not blocked.</key>
+		<string>Cập nhật không bị chặn.</string>
 		<key>System Cleanup</key>
 		<string>Dọn dẹp hệ thống</string>
 		<key>The Location Services request was superseded before it finished.</key>

@@ -15,8 +15,8 @@ static void expect(BOOL condition, const char *message)
 int main(int argc, char **argv)
 {
     @autoreleasepool {
-        if (argc != 2) {
-            fprintf(stderr, "usage: test_parser <trace.atrc>\n");
+        if (argc != 3) {
+            fprintf(stderr, "usage: test_parser <trace.atrc> <later.atrc>\n");
             return 2;
         }
         NSError *error = nil;
@@ -78,6 +78,22 @@ int main(int argc, char **argv)
             expect(daemon.io == nil, "daemon io absent");
             expect([daemon.displayName isEqualToString:@"daemon"], "daemon display name");
         }
+        NSArray<CyanideProcessInfo *> *older = [CyanideProcessTelemetry
+            parseTraceAtURL:[NSURL fileURLWithPath:@(argv[1])] error:nil];
+        NSArray<CyanideProcessInfo *> *newer = [CyanideProcessTelemetry
+            parseTraceAtURL:[NSURL fileURLWithPath:@(argv[2])] error:nil];
+        NSDictionary *cpu = CyanideProcessCPUPercent(older, newer);
+        expect(older.firstObject.snapshotTicks == 5000, "snapshot time");
+        expect([cpu[@(0x100000001)] doubleValue] == 150.0, "1500 ticks in 1000 are 150 percent");
+        expect(cpu[@(0x100000002)] != nil && [cpu[@(0x100000002)] doubleValue] == 0, "idle process");
+        expect(CyanideProcessCPUPercent(nil, newer).count == 0, "no CPU from one snapshot");
+        expect(CyanideProcessCPUPercent(newer, older).count == 0, "no CPU backwards");
+        CyanideSystemUsageSampler *sampler = [CyanideSystemUsageSampler new];
+        expect(![sampler sample].haveCPU, "first usage sample has no CPU");
+        usleep(300 * 1000);
+        CyanideSystemUsage usage = [sampler sample];
+        expect(usage.haveCPU && usage.cpuFraction >= 0 && usage.cpuFraction <= 1, "CPU usage in range");
+        expect(usage.usedMemoryBytes > 0, "used memory");
         if (failures == 0) printf("ok  CyanideProcessTelemetry parser\n");
         return failures ? 1 : 0;
     }

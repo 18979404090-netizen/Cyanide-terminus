@@ -209,7 +209,12 @@ class ForceEnabledUITests(unittest.TestCase):
 
     def test_ota_switch_is_hidden_and_refuses_writes(self):
         rows = function_body(self.settings, "- (NSArray<NSDictionary *> *)otaRows", open_char="{")
-        self.assertIn("if (!daemon_catalog_ota_disable_supported()) return @[];", rows)
+        # There only the address block (update_blocker.h) is offered, on iOS 27.
+        forced = function_body(rows, "if (!daemon_catalog_ota_disable_supported()) {")
+        self.assertIn("if (!file_access_applies()) return @[];", forced)
+        self.assertNotIn("Disable OTA Updates", forced)
+        self.assertEqual(forced.count('@"action": @"updates-'), forced.count('@"kind"'))
+        self.assertLess(rows.index(forced), rows.index("Disable OTA Updates"))
         action = function_body(self.settings, "- (void)runOTAAction:(BOOL)disable", open_char="{")
         self.assertIn("if (!daemon_catalog_ota_disable_supported()) {", action)
         self.assertIn('@"OTA Updates Unavailable"', action)

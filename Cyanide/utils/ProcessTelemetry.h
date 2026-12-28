@@ -69,8 +69,16 @@ typedef NS_ENUM(NSInteger, CyanideProcessTelemetryError) {
 @property (nonatomic, readonly) NSUInteger threadCount;
 @property (nonatomic, readonly) uint64_t userTimeTicks;
 @property (nonatomic, readonly) uint64_t systemTimeTicks;
+// When the kernel took this snapshot, in the same ticks as the CPU times.
+@property (nonatomic, readonly) uint64_t snapshotTicks;
 @property (nonatomic, copy, readonly) NSString *displayName;
 @end
+
+// CPU use between two snapshots, by uniquePID, in percent of one core (like
+// top: a process busy on two cores shows 200). Processes missing from either
+// snapshot are left out.
+FOUNDATION_EXPORT NSDictionary<NSNumber *, NSNumber *> *CyanideProcessCPUPercent(
+    NSArray<CyanideProcessInfo *> * _Nullable previous, NSArray<CyanideProcessInfo *> *current);
 
 @interface CyanideProcessTrace : NSObject
 @property (nonatomic, readonly) NSDate *capturedAt;

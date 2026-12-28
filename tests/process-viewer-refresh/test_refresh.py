@@ -45,6 +45,10 @@ assert capture.index("if (self.capturing) return;") < capture.index(
     "CyanideProcessTelemetry captureSnapshotWithCompletion"
 )
 
+# The refresh button stays off during auto refresh instead of flickering.
+assert "!self.capturing && [self autoRefreshInterval] <= 0.0" in body(viewer, "- (void)updateRefreshItem")
+assert viewer.count("refreshItem.enabled") == 1
+
 # Auto-refresh must stay on the userspace path and never ask for kernel R/W.
 auto_refresh = viewer[
     viewer.index("#pragma mark - Auto Refresh"):viewer.index("- (void)updateHeader")

@@ -18,12 +18,12 @@ for sig in ("NSArray<NSDictionary *> *settings_root_list_directory(", "NSData *s
     code = body(settings, sig)
     assert code.index("file_access_applies()") < code.index("pm_with_launchd_session(")
 assert "file_access_applies" not in body(settings, "static BOOL pm_with_launchd_session(")
-# Tools that still need more than Terminus root tokens / MTE-unverified helpers stay off.
+# Tools that still need more than Terminus root tokens stay off.
 gates = (ROOT / "ios27_availability.m").read_text()
-for tool in ("cleaner", "homebar", "kernelprocmgr", "daemons"):
+for tool in ("homebar", "kernelprocmgr"):
     assert f'@"{tool}":' in gates, tool
 # Data-volume file tools using Terminus root tokens (terminus_sbx.m) are on.
-for tool in ("callrecording", "mobilegestalt", "filebrowser", "tendies", "sysinfo", "reboot"):
+for tool in ("callrecording", "mobilegestalt", "filebrowser", "tendies", "sysinfo", "reboot", "cleaner", "daemons"):
     assert f'@"{tool}":' not in gates, tool
 # App Switcher Grid is on, and doesn't hold the SpringBoard session open.
 assert "kSettingsAppSwitcherGridEnabled" not in gates

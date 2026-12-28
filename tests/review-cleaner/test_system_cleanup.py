@@ -35,4 +35,15 @@ assert menu.index("CYCleanerSectionWQFiles") < menu.index("itemsInSection:")
 # Both screens link to the project.
 assert '"https://github.com/kolbicz/WQFiles"' in (APP / "utils/file_access.h").read_text()
 assert "kWQFilesURL" in cleaner and "kWQFilesURL" in browser
+# The crash logs need root access: ordinary file access must not count as
+# ready, or the scan finds nothing and never asks to run Terminus.
+assert "cleaner_system_only() ? terminus_sbx_is_escaped() : settings_filesystem_access_available()" in \
+    body(cleaner, "static BOOL cleaner_access_open(void)")
+assert "!cleaner_access_open()" in scan
+assert cleaner.count("settings_filesystem_access_available()") == 1
+ask = body(cleaner, "- (void)askToRunTerminusTriesLeft:")
+assert "settings_ensure_explicit_krw_async(" in ask and "openSystemAccessThen:" in ask
+# It asks once the screen is showing, and not again after a no.
+assert "!cleaner_system_only()" in body(cleaner, "- (void)viewWillAppear:")
+assert "ensureSystemAccessAsking:self.accessMessage == nil" in body(cleaner, "- (void)viewDidAppear:")
 print("ok")

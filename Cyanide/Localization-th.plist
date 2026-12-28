@@ -97,6 +97,24 @@
 		<string>มีคำขอบริการหาตำแหน่งที่ตั้งอื่นมาถึงก่อน</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>คำขอบริการหาตำแหน่งที่ตั้งที่ใหม่กว่าได้แทนที่คำขอนี้</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>อ่านบันทึกการขัดข้องได้เมื่อมีสิทธิ์เข้าถึงเคอร์เนลเท่านั้น แตะที่นี่เพื่อเรียกใช้ Terminus</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>กำลังเชื่อมต่อกับ SpringBoard อาจใช้เวลาประมาณหนึ่งนาที โปรดเปิด Cyanide ค้างไว้</string>
+		<key>Reading the current value…</key>
+		<string>กำลังอ่านค่าปัจจุบัน…</string>
+		<key>Allow Updates Again</key>
+		<string>อนุญาตการอัปเดตอีกครั้ง</string>
+		<key>Block Updates</key>
+		<string>ปิดกั้นการอัปเดต</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>อนุญาตการอัปเดตอีกครั้งแล้ว รีสตาร์ทอุปกรณ์เพื่อให้เสร็จสิ้น</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>การอัปเดตจะถูกปิดกั้นหลังรีสตาร์ท ข้อความอัปเดตที่แสดงอยู่แล้วอาจยังคงอยู่</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>การอัปเดตถูกปิดกั้นแล้ว มีผลตั้งแต่การรีสตาร์ทครั้งถัดไป</string>
+		<key>Updates are not blocked.</key>
+		<string>การอัปเดตไม่ได้ถูกปิดกั้น</string>
 		<key>System Cleanup</key>
 		<string>ล้างข้อมูลระบบ</string>
 		<key>The Location Services request was superseded before it finished.</key>

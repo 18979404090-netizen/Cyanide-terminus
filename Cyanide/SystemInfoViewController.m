@@ -380,7 +380,9 @@ static NSString * const kSIAppSortKey = @"SystemInfoAppSort";
     if (charging != nil || external != nil)
         [rows addObject:@[ @"Power", charging.boolValue ? @"Charging" : external.boolValue ? @"Connected, not charging" : @"On battery" ]];
     self.batteryRows = rows;
-    self.batteryStatus = rows.count ? [NSString stringWithFormat:@"Read from AppleSmartBattery in %@.", source]
+    self.batteryStatus = [source isEqualToString:kSettingsBatterySourceLog]
+        ? @"Charge and power are current. The other values are the latest entry in iOS's battery log."
+        : rows.count ? [NSString stringWithFormat:@"Read from AppleSmartBattery in %@.", source]
                                     : @"The battery driver returned no values.";
 }
 

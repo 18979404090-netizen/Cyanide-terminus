@@ -59,10 +59,10 @@ def make_task(unique_pid: int, pid: int, name: str, uid: int, gid: int,
     return b"".join(out)
 
 
-def make_thread(thread_id: int, name: str) -> bytes:
+def make_thread(thread_id: int, name: str, extra_cpu: int = 0) -> bytes:
     snapshot = struct.pack(
         "<11QIIhhBBBBQ",
-        thread_id, 0x1234, 0, 77, 0, 0, 300, 400, 0, 0, 0,
+        thread_id, 0x1234, 0, 77, 0, 0, 300 + extra_cpu, 400, 0, 0, 0,
         4, 0, 31, 47, 5, 3, 0, 1, 0,
     )
     return (
@@ -73,7 +73,7 @@ def make_thread(thread_id: int, name: str) -> bytes:
     )
 
 
-def build_fixture() -> bytes:
+def build_fixture(ticks: int = 5000, extra_cpu: int = 0) -> bytes:
     task_uuid = uuid.UUID("00112233-4455-6677-8899-aabbccddeeff")
     plist = {
         "Path": "/Applications/Demo.app/Demo",
@@ -85,7 +85,7 @@ def build_fixture() -> bytes:
 
     io_values = [100 + i for i in range(20)]
     io_payload = b"".join(struct.pack("<Q", value) for value in io_values)
-    threads = make_thread(0x200000001, "worker")
+    threads = make_thread(0x200000001, "worker", extra_cpu)
     tasks = [
         make_task(
             0x100000001, 123, "DemoApp", 501, 501, 1, 0x123456,
@@ -97,7 +97,7 @@ def build_fixture() -> bytes:
         ),
     ]
 
-    chunks = b"".join(tasks) + struct.pack("<IIQ", 0xF19158ED, 0, 0)
+    chunks = chunk(0x33, struct.pack("<Q", ticks)) + b"".join(tasks) + struct.pack("<IIQ", 0xF19158ED, 0, 0)
     stackshot = struct.pack("<IIQ", 0x59A25807, len(chunks), 0) + chunks
     return (
         b"CNTRACETEST" + b"\0" * 52
@@ -109,10 +109,15 @@ def build_fixture() -> bytes:
 
 
 def main() -> int:
+    # Terminus reads kernel memory through the cache behind these two calls.
+    for flavor in ("HOST_CPU_LOAD_INFO,", "HOST_EXTMOD_INFO64"):
+        assert flavor not in TELEMETRY.read_text(), f"{flavor} can panic while Terminus is open"
     with tempfile.TemporaryDirectory() as tmp:
         tmpdir = pathlib.Path(tmp)
         fixture = tmpdir / "fixture.atrc"
         fixture.write_bytes(build_fixture())
+        later = tmpdir / "later.atrc"
+        later.write_bytes(build_fixture(6000, 1500))
         executable = tmpdir / "test_parser"
         command = [
             "xcrun", "clang", "-fobjc-arc", "-fblocks", "-Wno-deprecated-declarations",
@@ -122,7 +127,7 @@ def main() -> int:
             "-o", str(executable),
         ]
         subprocess.run(command, check=True)
-        result = subprocess.run([str(executable), str(fixture)], text=True,
+        result = subprocess.run([str(executable), str(fixture), str(later)], text=True,
                                 capture_output=True)
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)

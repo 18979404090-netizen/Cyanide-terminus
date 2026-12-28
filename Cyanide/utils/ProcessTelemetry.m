@@ -3,6 +3,7 @@
 #import <objc/message.h>
 #import <dlfcn.h>
 #import <mach/mach.h>
+#import <mach/mach_time.h>
 #import <string.h>
 
 // Userspace process telemetry for Cyanide.
@@ -91,6 +92,7 @@ static NSError *CNTelemetryError(CyanideProcessTelemetryError code,
 @property (nonatomic, readwrite) BOOL didThrottle;
 @property (nonatomic, readwrite) uint32_t latencyQoS;
 @property (nonatomic, readwrite) uint64_t terminatedUserTimeTicks;
+@property (nonatomic, readwrite) uint64_t snapshotTicks;
 @property (nonatomic, readwrite) uint64_t terminatedSystemTimeTicks;
 @property (nonatomic, copy, readwrite) NSArray<CyanideProcessThread *> *threads;
 @property (nonatomic, strong, readwrite, nullable) CyanideProcessIO *io;
@@ -168,6 +170,23 @@ static NSError *CNTelemetryError(CyanideProcessTelemetryError code,
 @implementation CyanideProcessMetricSection
 @end
 
+NSDictionary<NSNumber *, NSNumber *> *CyanideProcessCPUPercent(
+    NSArray<CyanideProcessInfo *> *previous, NSArray<CyanideProcessInfo *> *current)
+{
+    NSMutableDictionary<NSNumber *, CyanideProcessInfo *> *old = [NSMutableDictionary dictionary];
+    for (CyanideProcessInfo *process in previous) old[@(process.uniquePID)] = process;
+    NSMutableDictionary<NSNumber *, NSNumber *> *out = [NSMutableDictionary dictionary];
+    for (CyanideProcessInfo *process in current) {
+        CyanideProcessInfo *before = old[@(process.uniquePID)];
+        if (!before || !before.snapshotTicks || process.snapshotTicks <= before.snapshotTicks) continue;
+        const uint64_t used = process.userTimeTicks + process.systemTimeTicks;
+        const uint64_t usedBefore = before.userTimeTicks + before.systemTimeTicks;
+        out[@(process.uniquePID)] = used <= usedBefore ? @0.0
+            : @(100.0 * (double)(used - usedBefore) / (double)(process.snapshotTicks - before.snapshotTicks));
+    }
+    return out;
+}
+
 #pragma mark - System usage
 
 @interface CyanideSystemUsageSampler () {
@@ -200,14 +219,23 @@ static NSError *CNTelemetryError(CyanideProcessTelemetryError code,
             usage.usedMemoryBytes = physical > freeBytes ? physical - freeBytes : 0;
         }
 
-        host_cpu_load_info_data_t load = {0};
-        count = HOST_CPU_LOAD_INFO_COUNT;
-        kr = host_statistics(host, HOST_CPU_LOAD_INFO, (host_info_t)&load, &count);
-        if (kr == KERN_SUCCESS) {
-            uint64_t user = load.cpu_ticks[CPU_STATE_USER];
-            uint64_t system = load.cpu_ticks[CPU_STATE_SYSTEM];
-            uint64_t idle = load.cpu_ticks[CPU_STATE_IDLE];
-            uint64_t nice = load.cpu_ticks[CPU_STATE_NICE];
+        // Per core, never host_statistics(HOST_CPU_LOAD_INFO): while Terminus is
+        // open, that call's kernel cache points at whatever Cyanide read last.
+        // Once that memory is freed, the call panics (iPhone 17 Pro Max).
+        natural_t cores = 0;
+        processor_info_array_t info = NULL;
+        mach_msg_type_number_t infoCount = 0;
+        kr = host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &cores, &info, &infoCount);
+        if (kr == KERN_SUCCESS && info) {
+            uint64_t user = 0, system = 0, idle = 0, nice = 0;
+            const processor_cpu_load_info_t load = (processor_cpu_load_info_t)info;
+            for (natural_t i = 0; i < cores && (i + 1) * CPU_STATE_MAX <= infoCount; i++) {
+                user += load[i].cpu_ticks[CPU_STATE_USER];
+                system += load[i].cpu_ticks[CPU_STATE_SYSTEM];
+                idle += load[i].cpu_ticks[CPU_STATE_IDLE];
+                nice += load[i].cpu_ticks[CPU_STATE_NICE];
+            }
+            vm_deallocate(mach_task_self(), (vm_address_t)info, infoCount * sizeof(*info));
             if (_havePrevious) {
                 uint64_t busy = (user - _previousUser) +
                                 (system - _previousSystem) +
@@ -241,6 +269,7 @@ enum {
     CNKCDataArrayFirst = 0x20,
     CNKCDataArrayLast = 0x2f,
     CNKCDataLibraryLoadInfo64 = 0x31,
+    CNKCDataMachAbsoluteTime = 0x33,
     CNKCDataBufferEnd = 0xF19158ED,
     CNKCDataBufferBeginStackshot = 0x59A25807,
     CNKCDataStackshotTask = 0x903,
@@ -532,6 +561,7 @@ CNParseStackshot(NSData *data, NSUInteger start, NSError **error)
     NSMutableArray<CNKFrame *> *stack = [NSMutableArray array];
     NSMutableArray<CyanideProcessInfo *> *processes = [NSMutableArray array];
     NSUInteger offset = start;
+    uint64_t snapshotTicks = 0;
     BOOL sawEnd = NO;
 
     while (offset + 16 <= length) {
@@ -597,6 +627,8 @@ CNParseStackshot(NSData *data, NSUInteger start, NSError **error)
             if (frame.task && frame.task.sawSnapshot) {
                 [processes addObject:frame.task];
             }
+        } else if (item.type == CNKCDataMachAbsoluteTime && item.size >= 8 && !snapshotTicks) {
+            snapshotTicks = CNU64(payload, 0);
         } else if (item.type == CNKCDataStackshotTaskSnapshot) {
             CyanideProcessInfo *task = CNCurrentTask(stack);
             if (task) {
@@ -651,6 +683,7 @@ CNParseStackshot(NSData *data, NSUInteger start, NSError **error)
             @"The stackshot contained no process snapshots.");
         return nil;
     }
+    for (CyanideProcessInfo *process in processes) process.snapshotTicks = snapshotTicks;
     return processes;
 }
 
@@ -924,6 +957,10 @@ static NSObject *gCaptureLock;
                 @"No processes could be parsed from the trace.")];
             return;
         }
+        // Without a kernel timestamp, the end of the capture is close enough.
+        const uint64_t now = mach_absolute_time();
+        for (CyanideProcessInfo *process in processes)
+            if (!process.snapshotTicks) process.snapshotTicks = now;
         CyanideProcessTrace *trace = [CyanideProcessTrace new];
         trace.capturedAt = [NSDate date];
         trace.processes = processes;

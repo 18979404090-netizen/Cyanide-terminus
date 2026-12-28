@@ -97,6 +97,24 @@
 		<string>وصل طلب آخر لخدمات الموقع أولاً.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>استُبدل هذا الطلب بطلب أحدث لخدمات الموقع.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>لا يمكن قراءة سجلات الأعطال إلا من خلال الوصول إلى النواة. اضغط هنا لتشغيل Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>جارٍ الاتصال بـ SpringBoard. قد يستغرق ذلك نحو دقيقة. أبقِ Cyanide مفتوحًا.</string>
+		<key>Reading the current value…</key>
+		<string>جارٍ قراءة القيمة الحالية…</string>
+		<key>Allow Updates Again</key>
+		<string>السماح بالتحديثات مجددًا</string>
+		<key>Block Updates</key>
+		<string>حظر التحديثات</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>تم السماح بالتحديثات مجددًا. أعد تشغيل الجهاز للإنهاء.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>سيتم حظر التحديثات بعد إعادة التشغيل. قد تبقى رسالة التحديث المعروضة حاليًا.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>التحديثات محظورة. يسري ذلك بدءًا من إعادة التشغيل التالية.</string>
+		<key>Updates are not blocked.</key>
+		<string>التحديثات غير محظورة.</string>
 		<key>System Cleanup</key>
 		<string>تنظيف النظام</string>
 		<key>The Location Services request was superseded before it finished.</key>

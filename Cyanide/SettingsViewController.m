@@ -50,6 +50,7 @@
 #import "tweaks/snowboardlite.h"
 #import "tweaks/passcode_theme.h"
 #import "utils/file_access.h"
+#import "utils/battery_log.h"
 #import "tweaks/livewp.h"
 #import "tweaks/gravitylite.h"
 #import "tweaks/appswitchergrid.h"
@@ -99,6 +100,7 @@ extern kern_return_t mach_vm_deallocate(task_t task, mach_vm_address_t addr, mac
 #import "Localization/CyanideLanguage.h"
 #import "LanguageViewController.h"
 #import "UpdateChecker.h"
+#import "tweaks/update_blocker.h"
 #import "SBLArchiveExtractor.h"
 #import "NiceBarSettingsSupport.h"
 #import <WebKit/WebKit.h>
@@ -5074,6 +5076,7 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
 // opens a SpringBoard RemoteCall session, writes the SBMinimumLockscreenIdleTime
 // preference, and leaves the rest to the respring the caller offers. Passing 0
 // removes the floor. Takes effect on the next respring and persists.
+static void settings_close_springboard_session_locked(const char *reason);
 static bool settings_apply_lock_screen_duration_body(long long seconds)
 {
     // On iOS 27 never start a silent chain here; the caller prompts and runs
@@ -5089,10 +5092,46 @@ static bool settings_apply_lock_screen_duration_body(long long seconds)
             printf("[LSD] could not open SpringBoard channel\n");
         } else {
             ok = darksword_tweak_extend_lockscreen_duration_in_session(seconds);
+            // Saved: the respring question comes next, and a respring needs
+            // this connection. The question closes it otherwise.
+            if (!ok) settings_close_springboard_session_locked("Lock Screen Duration failed");
         }
     }
     settings_notify_package_queue_changed_async();
     return ok;
+}
+
+// While the SpringBoard connection is open, SpringBoard's main thread is held
+// for all but short breaks, and leaving Cyanide can end even those: the phone
+// then hangs until a 45 s limit. So a tool closes it as soon as it is done.
+static void settings_close_springboard_session_locked(const char *reason)
+{
+    if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready)
+        settings_destroy_springboard_remote_call_locked_internal_ex(reason, YES, YES);
+}
+
+// The same from the main thread. Another running action owns the connection
+// and closes it itself.
+static void settings_close_springboard_session_async(const char *reason)
+{
+    UIApplication *app = UIApplication.sharedApplication;
+    __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+    void (^endTask)(void) = ^{
+        if (task == UIBackgroundTaskInvalid) return;
+        [app endBackgroundTask:task];
+        task = UIBackgroundTaskInvalid;
+    };
+    task = [app beginBackgroundTaskWithName:@"cyanide.close-springboard" expirationHandler:endTask];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if (settings_try_claim_actions_lock(reason, NULL)) {
+            @try {
+                @synchronized (settings_rc_lock()) { settings_close_springboard_session_locked(reason); }
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }
+        dispatch_async(dispatch_get_main_queue(), endTask);
+    });
 }
 
 static BOOL settings_apply_lock_screen_duration(long long seconds)
@@ -5107,6 +5146,29 @@ static BOOL settings_apply_lock_screen_duration(long long seconds)
     } @finally {
         __sync_lock_release(&g_settings_actions_running);
     }
+}
+
+// The floor as iOS saved it, straight from SpringBoard's preferences file.
+// iOS 27 file access opens that folder without the exploit, while the way
+// through SpringBoard takes about a minute. NO: read it there instead.
+static BOOL settings_read_lock_screen_duration_file(long long *seconds)
+{
+    if (!file_access_applies()) return NO;
+    NSString *folder = @"/private/var/mobile/Library/Preferences";
+    (void)file_access_ensure(nil);
+    (void)file_access_ensure_path(folder);
+    NSURL *file = [NSURL fileURLWithPath:[folder stringByAppendingPathComponent:@"com.apple.springboard.plist"]];
+    NSError *error = nil;
+    NSDictionary *plist = [NSDictionary dictionaryWithContentsOfURL:file error:&error];
+    if (!plist) {
+        printf("[LSD] preferences file not readable: %s\n", error.localizedDescription.UTF8String ?: "unknown");
+        return NO;
+    }
+    id value = plist[@"SBMinimumLockscreenIdleTime"];
+    if (value && ![value isKindOfClass:NSNumber.class]) return NO;
+    *seconds = [value longLongValue];   // not set: 0, stock timing
+    printf("[LSD] read from the preferences file: %lld\n", *seconds);
+    return YES;
 }
 
 // Reads the configured Lock Screen Duration floor from inside SpringBoard.
@@ -5128,7 +5190,9 @@ static long long settings_read_lock_screen_duration(void)
                 printf("[LSD] read: could not open SpringBoard channel\n");
                 return -1;
             }
-            return darksword_tweak_read_lockscreen_duration_in_session();
+            long long seconds = darksword_tweak_read_lockscreen_duration_in_session();
+            settings_close_springboard_session_locked("Lock Screen Duration read");
+            return seconds;
         }
     } @finally {
         __sync_lock_release(&g_settings_actions_running);
@@ -7968,6 +8032,17 @@ static void settings_show_activity_progress(NSString *titleText, NSString *detai
     });
 }
 
+// For work that goes through SpringBoard: opening that connection alone can
+// take most of a minute. Stays until the caller removes it, and takes the
+// touches meanwhile, since a second action would only be refused. The timeout
+// is just there so that a lost completion can't lock the screen for good.
+static void settings_show_springboard_progress(NSString *toolName)
+{
+    settings_show_activity_progress(toolName,
+        @"Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.", 300.0);
+    gSettingsFollowupProgressView.userInteractionEnabled = YES;
+}
+
 static void settings_show_followup_progress(NSString *toolName)
 {
     NSString *detail = toolName.length
@@ -8431,6 +8506,8 @@ NSDictionary *settings_kernel_access_status(void)
     return @{ @"state": state, @"detail": detail, @"springboard": @(springboard) };
 }
 
+NSString * const kSettingsBatterySourceLog = @"the battery log";
+
 // AppleSmartBattery's registry properties read in this process. The app
 // sandbox may hide them; nil (or no CycleCount) then.
 static NSDictionary *settings_battery_props_local(void)
@@ -8493,6 +8570,30 @@ static NSDictionary *settings_battery_props_springboard_locked(void)
     return result;
 }
 
+static BOOL pm_local_root_ensure_access(NSString **errorOut);
+
+// iOS 27: iOS's own battery log, with
+// the charge and power state iOS gives every app.
+static NSDictionary *settings_battery_props_log(NSString **error)
+{
+    if (!pm_local_root_ensure_access(error)) return nil;
+    NSMutableDictionary *battery = [battery_log_read(error) mutableCopy];
+    if (!battery) return nil;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        UIDevice *device = UIDevice.currentDevice;
+        BOOL monitored = device.batteryMonitoringEnabled;
+        device.batteryMonitoringEnabled = YES;
+        UIDeviceBatteryState state = device.batteryState;
+        if (device.batteryLevel >= 0) battery[@"CurrentCapacity"] = @(lroundf(device.batteryLevel * 100));
+        if (state != UIDeviceBatteryStateUnknown) {
+            battery[@"IsCharging"] = @(state == UIDeviceBatteryStateCharging);
+            battery[@"ExternalConnected"] = @(state != UIDeviceBatteryStateUnplugged);
+        }
+        device.batteryMonitoringEnabled = monitored;
+    });
+    return battery;
+}
+
 void settings_battery_info_async(BOOL allowFullExploit,
                                  void (^completion)(NSDictionary *battery, NSString *source, NSString *message))
 {
@@ -8510,12 +8611,22 @@ void settings_battery_info_async(BOOL allowFullExploit,
                 message = @"Another action is already running. Try again when it has finished.";
             } else {
                 @try {
+                    // The log takes about a second; opening a SpringBoard session
+                    // takes close to a minute. Tokens cached for this boot are
+                    // enough, so try before asking for kernel access.
+                    NSString *logError = nil;
+                    if (file_access_applies()) battery = settings_battery_props_log(&logError);
+                    if (battery) source = kSettingsBatterySourceLog;
                     // iOS 27: never start a run for this unasked, on any device.
-                    BOOL ready = !allowFullExploit && file_access_applies()
+                    BOOL ready = battery ? NO : !allowFullExploit && file_access_applies()
                         ? settings_ensure_kexploit_for_read()
                         : settings_daemons_kernel_ready(allowFullExploit, &message);
-                    if (!ready && !message) message = kSettingsFullExploitRequiredMessage;
-                    if (ready) {
+                    if (!battery && !ready && !message) message = kSettingsFullExploitRequiredMessage;
+                    if (!battery && ready && logError)
+                        printf("[SYSINFO] battery log: %s\n", logError.UTF8String);
+                    if (ready && file_access_applies() && !terminus_backend_springboard_session_supported()) {
+                        message = logError ?: @"The battery information could not be read. Check the log.";
+                    } else if (ready) {
                         @synchronized (settings_rc_lock()) {
                             BOOL opened = !g_springboard_rc_ready;
                             if (!settings_ensure_springboard_remote_call_locked()) {
@@ -15554,15 +15665,38 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         alertControllerWithTitle:title
                          message:message
                   preferredStyle:UIAlertControllerStyleAlert];
+    // Not respringing now, or leaving Cyanide with the question still open:
+    // give SpringBoard back.
+    __block id resignObserver = nil;
+    void (^stopObserving)(void) = ^{
+        if (resignObserver) [NSNotificationCenter.defaultCenter removeObserver:resignObserver];
+        resignObserver = nil;
+    };
+    resignObserver = [NSNotificationCenter.defaultCenter
+        addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue
+                usingBlock:^(NSNotification *note) {
+        stopObserving();
+        settings_close_springboard_session_async("left with the respring question open");
+    }];
     [ac addAction:[UIAlertAction actionWithTitle:@"Later"
                                            style:UIAlertActionStyleCancel
-                                         handler:nil]];
+                                         handler:^(UIAlertAction *_) {
+        stopObserving();
+        settings_close_springboard_session_async("respring later");
+    }]];
     __weak typeof(self) weakSelf = self;
     [ac addAction:[UIAlertAction actionWithTitle:@"Respring"
                                            style:UIAlertActionStyleDestructive
                                          handler:^(UIAlertAction *_) {
+        stopObserving();
         dispatch_async(dispatch_get_global_queue(0, 0), ^{
-            if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
+            // The connection may just be closing after a trip out of Cyanide.
+            BOOL claimed = NO;
+            for (int i = 0; i < 100 && !claimed; i++) {
+                claimed = !__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction);
+                if (!claimed) usleep(100000);
+            }
+            if (!claimed) {
                 printf("[SETTINGS] respring blocked: actions already running\n");
                 return;
             }
@@ -15597,6 +15731,7 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     long long seconds = remove ? 0 : settings_lock_duration_value(d);
+    settings_show_springboard_progress(@"Lock Screen Duration");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         log_user("[LSD] %s lock screen duration%s.\n",
@@ -15606,6 +15741,7 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         printf("[SETTINGS] lock duration %s result=%d value=%lld\n",
                remove ? "remove" : "apply", ok, seconds);
         dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             if (!ok) {
@@ -15627,35 +15763,55 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 
 - (void)runLockScreenDurationRead
 {
+    settings_show_activity_progress(@"Lock Screen Duration", @"Reading the current value…", 60.0);
     __weak typeof(self) weakSelf = self;
-    settings_ensure_explicit_krw_async(self, @"Lock Screen Duration", ^(BOOL ready) {
-        if (ready) [weakSelf performLockScreenDurationRead];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        long long seconds = 0;
+        BOOL found = settings_read_lock_screen_duration_file(&seconds);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) return;
+            if (found) {
+                [strongSelf showLockScreenDurationValue:seconds];
+                return;
+            }
+            settings_ensure_explicit_krw_async(strongSelf, @"Lock Screen Duration", ^(BOOL ready) {
+                if (ready) [weakSelf performLockScreenDurationRead];
+            });
+        });
     });
 }
 
 - (void)performLockScreenDurationRead
 {
+    settings_show_springboard_progress(@"Lock Screen Duration");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         long long v = settings_read_lock_screen_duration();
         dispatch_async(dispatch_get_main_queue(), ^{
-            __strong typeof(weakSelf) strongSelf = weakSelf;
-            if (!strongSelf) return;
-            NSString *msg;
-            if (v == -3)      msg = @"Another action is running. Try again in a moment.";
-            else if (v == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
-            else if (v < 0)   msg = @"Could not read the value — the SpringBoard channel wasn't available.";
-            else if (v == 0)  msg = @"No floor is set — the lock screen uses stock timing.";
-            else              msg = [NSString stringWithFormat:
-                @"Configured floor: %lld seconds.\n\nThis is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes effect after a respring.", v];
-            UIAlertController *ac = [UIAlertController
-                alertControllerWithTitle:@"Lock Screen Duration"
-                                 message:msg
-                          preferredStyle:UIAlertControllerStyleAlert];
-            [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-            settings_present_controller(ac, strongSelf);
+            settings_remove_followup_progress();
+            [weakSelf showLockScreenDurationValue:v];
         });
     });
+}
+
+// Seconds, 0 for stock timing, or a sentinel of settings_read_lock_screen_duration().
+- (void)showLockScreenDurationValue:(long long)v
+{
+    NSString *msg;
+    if (v == -3)      msg = @"Another action is running. Try again in a moment.";
+    else if (v == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
+    else if (v < 0)   msg = @"Could not read the value — the SpringBoard channel wasn't available.";
+    else if (v == 0)  msg = @"No floor is set — the lock screen uses stock timing.";
+    else              msg = [NSString stringWithFormat:
+        @"Configured floor: %lld seconds.\n\nThis is the value written to SpringBoard (SBMinimumLockscreenIdleTime). It takes effect after a respring.", v];
+    UIAlertController *ac = [UIAlertController
+        alertControllerWithTitle:@"Lock Screen Duration"
+                         message:msg
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [ac addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    settings_present_controller(ac, self);
 }
 
 // Progress screen + on-screen result for the OTA write itself (same manual
@@ -15750,6 +15906,96 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
     });
 }
 
+- (void)runUpdateBlockAction:(NSString *)action
+{
+    __weak typeof(self) weakSelf = self;
+    if ([action isEqualToString:@"updates-read"]) {
+        [self readUpdateBlockOfferingRun:YES];
+        return;
+    }
+    CYUpdateBlock level = [action isEqualToString:@"updates-block"] ? CYUpdateBlockAudience : CYUpdateBlockOff;
+    settings_ensure_explicit_krw_async(self, @"OTA Updates", ^(BOOL ready) {
+        if (!ready) return;
+        [weakSelf runOneShotTweakNamed:@"OTA Updates"
+                     promptsForRespring:NO
+                           successText:level == CYUpdateBlockOff
+                               ? @"Updates are allowed again. Restart the device to finish."
+                               : @"Updates are blocked after a restart. An update message that is already shown can stay."
+                                  work:^BOOL{
+            if (!settings_try_claim_actions_lock("OTA Updates", "[UPDATES] Another action is already running.")) return NO;
+            @try {
+                NSString *error = nil;
+                BOOL ok = cy_update_block_set(level, &error);
+                // Earlier versions listed the update services as off here. iOS
+                // ignores that, but the switch that undoes it is hidden.
+                if (level == CYUpdateBlockOff && darksword_ota_read_disabled() != 0 &&
+                    !darksword_ota_set_disabled(false)) {
+                    ok = NO;
+                    error = darksword_ota_last_error() ?: error;
+                }
+                NSString *noticeError = nil;
+                if ((ok || level == CYUpdateBlockOff) &&
+                    !cy_update_notices_set_hidden(level != CYUpdateBlockOff, &noticeError)) {
+                    ok = NO;
+                    error = error ?: noticeError;
+                }
+                if (!ok) log_user("[UPDATES] %s\n", (error ?: @"failed").UTF8String);
+                return ok;
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }];
+    });
+}
+
+- (void)readUpdateBlockOfferingRun:(BOOL)offerRun
+{
+    settings_show_activity_progress(@"OTA Updates", @"Reading the current value…", 60.0);
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        (void)terminus_sbx_escape(nil);   // reuses this boot's access, if any
+        NSArray<NSString *> *files = cy_update_block_files();
+        CYUpdateBlock user = cy_update_block_read_file(files[0]), managed = cy_update_block_read_file(files[1]);
+        int services = settings_read_ota_status();   // > 0: turned off by an earlier version
+        printf("[UPDATES] status: user=%ld managed=%ld services=%d messages hidden=%d\n",
+               (long)user, (long)managed, services, cy_update_notices_hidden());
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            NSMutableString *others = [NSMutableString string];
+            for (NSString *file in files) {
+                NSDictionary *settings = cy_update_block_other_settings(file);
+                for (NSString *key in [settings.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+                    printf("[UPDATES] %s: %s = %s\n", file.UTF8String, key.UTF8String, [settings[key] description].UTF8String);
+                    [others appendFormat:@"\n\n%@\n%@", key, settings[key]];
+                }
+            }
+            BOOL unreadable = user == CYUpdateBlockUnreadable || managed == CYUpdateBlockUnreadable || services == -2;
+            if (unreadable && offerRun) {
+                settings_ensure_explicit_krw_async(self, @"OTA Updates", ^(BOOL ready) {
+                    if (ready) [weakSelf readUpdateBlockOfferingRun:NO];
+                });
+                return;
+            }
+            NSString *message;
+            if (unreadable) message = @"The update settings can't be read. Check the log.";
+            else if (user != managed) message = @"Only one of the two settings files has the block, so iOS may have changed the other. "
+                                                @"Block updates again, or allow them.";
+            else if (user == CYUpdateBlockOff) message = @"Updates are not blocked.";
+            else message = user == CYUpdateBlockAudience
+                ? @"Updates are blocked. This works from the next restart on."
+                : @"Only the update addresses are blocked, which isn't enough on iOS 27. Tap Block Updates.";
+            if (services > 0 && !unreadable)
+                message = [message stringByAppendingString:@"\n\nAn earlier Cyanide version also listed update services as off. "
+                                                           @"iOS ignores that here. Allow Updates Again removes it."];
+            if (others.length)
+                message = [message stringByAppendingFormat:@"\n\nUpdate settings not made by Cyanide, for example by a beta profile or another update blocker:%@", others];
+            settings_simple_alert(self, @"OTA Updates", message);
+        });
+    });
+}
+
 - (void)runOTAStatusRead
 {
     if (!daemon_catalog_ota_disable_supported()) {
@@ -15816,10 +16062,12 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 
 - (void)performAutomationBannersOp:(SettingsAutomationBannersOp)op
 {
+    settings_show_springboard_progress(@"Automation Banners");
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         long r = settings_automation_banners_action(op);
         dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
             NSString *msg;
@@ -16213,7 +16461,15 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     // com.apple.OTATaskingAgent on the boards checked). The two remaining
     // labels cannot stop updates while those run, so the switch would make
     // a promise the OS ignores. Don't offer it there.
-    if (!daemon_catalog_ota_disable_supported()) return @[];
+    if (!daemon_catalog_ota_disable_supported()) {
+        if (!file_access_applies()) return @[];
+        // Blocks the downloads instead of the services (update_blocker.h).
+        return @[
+            @{ @"kind": @"button", @"title": @"Block Updates",       @"action": @"updates-block" },
+            @{ @"kind": @"button", @"title": @"Allow Updates Again",  @"action": @"updates-allow" },
+            @{ @"kind": @"button", @"title": @"Read Current Status",  @"action": @"updates-read" },
+        ];
+    }
     return @[
         @{ @"kind": @"button", @"title": @"Disable OTA Updates" },
         @{ @"kind": @"button", @"title": @"Enable OTA Updates" },
@@ -17093,8 +17349,8 @@ BOOL settings_kernel_process_viewer_available(void)
 
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
-    // On iOS 27 neither reads kernel memory itself.
-    if (file_access_applies() && [@[ @"filebrowser", @"sysinfo" ] containsObject:row[@"custom"] ?: @""]) return NO;
+    // On iOS 27 none of them walks the process list; they use root tokens.
+    if (file_access_applies() && [@[ @"filebrowser", @"sysinfo", @"daemons", @"cleaner" ] containsObject:row[@"custom"] ?: @""]) return NO;
     if (kKernelToolsVerifiedOnMTE || !gKernelUsesMTE) return NO;
     if (ios27_unavailable_tool(row[@"custom"])) return NO;   // shown, but disabled
     static NSSet<NSString *> *tools;
@@ -17373,6 +17629,15 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"page-zeroing idea, Cyanide port by zeroxjf.";
     }
     if (s == SectionOTA) {
+        if (!daemon_catalog_ota_disable_supported() && file_access_applies()) {
+            return @"This iOS version keeps its update services running, so Cyanide can't turn them off. "
+                   @"Block Updates makes them look for updates in the wrong place instead, "
+                   @"and turns off new update messages and badges. One that is already shown in the Settings app can stay.\n\n"
+                   @"Restart afterwards. Software Update then can't check for updates. The block can also "
+                   @"stop other Apple downloads, such as fonts or Siri voices, until you allow updates again.\n\n"
+                   @"Allow Updates Again puts the previous settings back, also after a restart. Use it before you remove Cyanide.\n\n"
+                   @"Credits: forcequitOS for Stasis, ichitaso for OTADisabler.";
+        }
         if (!daemon_catalog_ota_disable_supported()) {
             return @"This iOS version force-enables the Software Update daemons "
                    @"(DisableAllowed=false in the board's jetsam properties), so launchd starts "
@@ -17724,7 +17989,7 @@ static NSString *settings_bundle_row_unavailable(NSDictionary *row)
 
 - (void)openReleasesPage
 {
-    NSURL *url = [NSURL URLWithString:@"https://github.com/kolbicz/cyanide/releases"];
+    NSURL *url = [NSURL URLWithString:@"https://github.com/kolbicz/Cyanide-terminus/releases"];
     if (url) [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
 }
 
@@ -21910,7 +22175,11 @@ void cyanide_present_contact(UIViewController *host)
     }
 
     if (indexPath.section == SectionOTA) {
-        if (indexPath.row == 2) {
+        NSArray<NSDictionary *> *otaRows = [self rowsForSection:indexPath.section];
+        NSString *action = indexPath.row < (NSInteger)otaRows.count ? otaRows[(NSUInteger)indexPath.row][@"action"] : nil;
+        if (action) {
+            [self runUpdateBlockAction:action];
+        } else if (indexPath.row == 2) {
             [self runOTAStatusRead];
         } else {
             [self runOTAAction:indexPath.row == 0];

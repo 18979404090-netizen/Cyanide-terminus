@@ -97,6 +97,24 @@
 		<string>Другой запрос к службам геолокации пришёл раньше.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Этот запрос заменён более новым запросом к службам геолокации.</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>Журналы сбоев можно прочитать только при доступе к ядру. Нажмите здесь, чтобы запустить Terminus.</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>Подключение к SpringBoard. Это может занять около минуты. Не закрывайте Cyanide.</string>
+		<key>Reading the current value…</key>
+		<string>Чтение текущего значения…</string>
+		<key>Allow Updates Again</key>
+		<string>Снова разрешить обновления</string>
+		<key>Block Updates</key>
+		<string>Блокировать обновления</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>Обновления снова разрешены. Перезагрузите устройство, чтобы завершить.</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>Обновления будут заблокированы после перезагрузки. Уже показанное сообщение об обновлении может остаться.</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>Обновления заблокированы. Это действует со следующей перезагрузки.</string>
+		<key>Updates are not blocked.</key>
+		<string>Обновления не заблокированы.</string>
 		<key>System Cleanup</key>
 		<string>Очистка системы</string>
 		<key>The Location Services request was superseded before it finished.</key>
