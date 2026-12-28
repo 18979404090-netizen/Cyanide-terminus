@@ -15,7 +15,10 @@ The app shows this beta as version 2.0.3. Beta 3 was 2.0.2.
 - **Resprings during a run:** a run could keep the Home Screen busy for so long that iOS restarted it. Cyanide now pauses regularly so the Home Screen can respond. A test run on an iPhone 17 Pro Max with 27.0.1 finished without a respring.
 - **Cyanide using too much power after a run:** a helper thread could keep running until iOS closed Cyanide. It now stops when it's no longer needed.
 - **iPhone 16, 16 Plus, 16 Pro and 16 Pro Max on 27.2 and 27.2.1:** runs stopped with "zero64 did not reach the pinned post-store failure" ([#32](https://github.com/kolbicz/Cyanide-terminus/issues/32), [#81](https://github.com/kolbicz/Cyanide-terminus/issues/81), [#92](https://github.com/kolbicz/Cyanide-terminus/issues/92)). Cyanide now checks that the write really worked, then continues. This hasn't been tested on an iPhone 16 yet.
+- **Restart needed after force-closing Cyanide:** if Cyanide was closed during a session, it refused to run again until you restarted. It can now clean up the old session and continue. This hasn't been tested on a phone yet.
+- **Kernel download failures:** Cyanide now tries up to three times. If it still fails, the log shows the reason.
 - **Uneven icon sizes:** with a custom icon size, neighbouring Home Screen icons could differ by a pixel. They're now all the same size.
+- **Main screen on small iPhones:** long texts, for example in German, ran past the edge of their cards. They now wrap, and the tool descriptions that were still in English are translated.
 - **Background helper:** Cyanide no longer tries to install it on iOS 27, where it never worked. Runs continue without it.
 
 ## New: iOS 27.0
@@ -27,14 +30,15 @@ The first iOS 27.0 release is now enabled. It uses the same setup as 27.0.1, bec
 - **Process Viewer** shows running processes with live details, and can refresh by itself. It doesn't need a run or kernel access. Force Quit isn't available on iOS 27 yet.
 - **System Info** is available from the Home tab again. Battery details may need kernel access, and Cyanide asks before starting a run. The rest works without one.
 
-The following tools change system files. **Most haven't been tried on a phone yet, so use them at your own risk.** If kernel access is needed, Cyanide asks before it starts.
+The following tools change system files. **They haven't been confirmed on a phone yet, so use them at your own risk.** If kernel access is needed, Cyanide asks before it starts.
 
-| Tool | Where it's been tried |
+| Tool | Status |
 | --- | --- |
-| OTA Updates | Turning updates off worked on an iPhone 11 Pro with 27.2.1 |
-| Supervision, MobileGestalt, Watch Pairing, Call Recording Sound, 3-App Limit | Not tried yet |
-| Root Access (read-only) in File Browser | Not tried yet |
-| Daemon Manager and System Cleanup | Not tried yet. Only on iPhone 16 and earlier |
+| Supervision, MobileGestalt, Watch Pairing, Call Recording Sound, 3-App Limit | Not confirmed yet |
+| Root Access (read-only) in File Browser | Not confirmed yet |
+| Daemon Manager and System Cleanup | Not confirmed yet. Only on iPhone 16 and earlier |
+
+**Blocking iOS updates:** iOS 27 can force its update services to stay on, and does so on the iPhone 11 Pro with 27.2.1. Turning them off has no effect there, so Cyanide hides the OTA Updates switch wherever it detects this. Daemon Manager also marks other services that iOS won't let you turn off.
 
 These tools can't get the file access they need on every iPhone yet. They should have it on:
 
@@ -79,6 +83,8 @@ This covers every other combination in the table. iOS 27.0 means `24A437`, or `2
 | iPhone 17, 17 Pro, 17 Pro Max, 17e, Air | 27.0, 27.0.1, 27.2, 27.2.1 |
 | iPhone 18 Pro, 18 Pro Max | 27.0, 27.0.1, 27.2, 27.2.1 |
 | iPhone Duo | 27.1 (`24A94425`, `24A94232`), 27.2.1 (`24B91034`) |
+
+On the iPhone 14 with 27.2.1, a tester confirmed kernel access with Terminus itself ([#123](https://github.com/kolbicz/Cyanide-terminus/issues/123)), but not tweaks in Cyanide yet.
 
 **Tweaks don't work yet**
 

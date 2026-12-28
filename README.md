@@ -145,7 +145,7 @@ These write a file or setting once, so they are not in the Installer.
 | **Lock Screen Duration** | Keep the lock screen awake longer |
 | **Automation Banners** | Hide Shortcuts' "Running your automation" banner |
 | **Passcode Style** | Custom Lock Screen passcode keypad artwork |
-| **OTA Updates** | Enable or disable over-the-air system updates |
+| **OTA Updates** | Enable or disable over-the-air system updates. Hidden where iOS 27 forces its update services on |
 | **Watch Pairing** | Pair a newer watch or revive an older one |
 | **Call Recording Sound** | Silence disclosure start/stop sounds |
 | **Hide Home Bar** | Hide the bottom home indicator, until the next reboot |
