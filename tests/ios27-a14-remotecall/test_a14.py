@@ -63,7 +63,7 @@ def main():
     assert set(actual) == set(expected)
 
     gate = BACK[BACK.index('// iPhone 12 (iPhone13,2) and iPhone 12 Pro'):
-                BACK.index('// Not admitted: iPhone 11')]
+                BACK.index('// Not admitted: iPhone 12 mini')]
     assert '"iPhone13,2"' in gate and '"iPhone13,3"' in gate and '"24A446"' in gate
     assert "TerminusSelfTest" not in gate
     old = re.search(r'static BOOL RCIsOldKernelVALayout\(void\) \{(.*?)^\}', DUO, re.S | re.M)

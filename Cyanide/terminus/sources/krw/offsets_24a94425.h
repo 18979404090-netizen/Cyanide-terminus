@@ -754,7 +754,7 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_size = 0x5d0;
             offsets.thread_zone_element_size = 0x7d0;
             offsets.thread_mach_exc_os_reason = 0x3a8;
-            offsets.thread_mach_exc_type = 0xefc;
+            offsets.thread_mach_exc_type = 0x3ac;
             offsets.thread_mach_exc_code = 0x3b0;
             offsets.thread_mach_exc_subcode = 0x3b8;
             offsets.thread_ro_task = 0x28;
@@ -807,7 +807,7 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_size = 0x5d0;
             offsets.thread_zone_element_size = 0x7d0;
             offsets.thread_mach_exc_os_reason = 0x3a8;
-            offsets.thread_mach_exc_type = 0xefc;
+            offsets.thread_mach_exc_type = 0x3ac;
             offsets.thread_mach_exc_code = 0x3b0;
             offsets.thread_mach_exc_subcode = 0x3b8;
             offsets.thread_ro_task = 0x28;
@@ -2836,7 +2836,7 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             offsets.thread_size = 0x5d0;
             offsets.thread_zone_element_size = 0x7d0;
             offsets.thread_mach_exc_os_reason = 0x3a8;
-            offsets.thread_mach_exc_type = 0xefc;
+            offsets.thread_mach_exc_type = 0x3ac;
             offsets.thread_mach_exc_code = 0x3b0;
             offsets.thread_mach_exc_subcode = 0x3b8;
             offsets.thread_ro_task = 0x28;
