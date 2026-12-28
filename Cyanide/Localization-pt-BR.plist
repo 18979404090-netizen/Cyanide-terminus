@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Registros de falhas e caches de apps</string>
+		<key>Delete crash logs</key>
+		<string>Apagar registros de falhas</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Inspecione processos sem acesso ao kernel</string>
 		<key>Invalid request.</key>
 		<string>Solicitação inválida.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Outra solicitação dos Serviços de Localização chegou antes.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Uma solicitação mais recente dos Serviços de Localização substituiu esta.</string>
+		<key>System Cleanup</key>
+		<string>Limpeza do sistema</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>A solicitação dos Serviços de Localização foi substituída antes de terminar.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

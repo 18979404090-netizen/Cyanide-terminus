@@ -4,6 +4,7 @@
 //
 
 #import "SettingsViewController.h"
+#import "ProcessTelemetryViewController.h"
 #import "ios27_availability.h"
 #import "MobileGestaltViewController.h"
 #import "TendiesViewController.h"
@@ -23,8 +24,8 @@
 #import "kexploit/kexploit_opa334.h"
 #import "kexploit/offsets.h"
 #import "kexploit/terminus_backend.h"
+#import "kexploit/terminus_sbx.h"
 #import "kexploit/terminus_duo_selftest.h"
-#import "kexploit/terminus_prober.h"
 #import "kexploit/krw.h"
 #import "tweaks/sbcustomizer.h"
 #import "tweaks/location_services.h"
@@ -3398,6 +3399,8 @@ BOOL settings_device_is_a18_family(void)
 static BOOL settings_nano_load_override_enabled(void)
 {
     if (!settings_device_supported()) return NO;
+    // On iOS 27 tapping Load asks for a Terminus run when no session is live.
+    if (file_access_applies()) return YES;
     return krw_persistence_launchd_holds_krw() || krw_persistence_has_saved_recovery();
 }
 
@@ -3859,8 +3862,8 @@ static void settings_terminal_kexploit_cleanup_sync_internal(const char *reason)
     // kexploit_terminal_cleanup() is about to park.
     pm_teardown_fastkill_session_for_terminate(reason ?: "terminal KRW cleanup");
 
-    if (!g_kexploit_done) {
-        printf("[SETTINGS] terminal KRW cleanup skipped: no local KRW session\n");
+    if (!g_kexploit_done && !terminus_backend_is_active()) {
+        printf("[SETTINGS] terminal KRW cleanup skipped: no local KRW or Terminus session\n");
         log_user("[CLEANUP] Nothing to clean up — no active KRW session.\n");
         g_springboard_rc_ready = 0;
         g_springboard_sandbox_escaped = 0;
@@ -3991,8 +3994,8 @@ void settings_best_effort_termination_cleanup(const char *reason)
     // session) and its trapped launchd thread is precisely what must not be
     // orphaned at app death.
     if (!settings_has_active_termination_live_tweak() && !g_kexploit_done &&
-        !pm_fastkill_warm_session_exists()) {
-        printf("[SETTINGS] termination cleanup skipped: no live tweaks and no KRW session\n");
+        !pm_fastkill_warm_session_exists() && !terminus_backend_is_active()) {
+        printf("[SETTINGS] termination cleanup skipped: no live tweaks and no KRW/Terminus session\n");
         log_user("[CLEANUP] No live tweaks and no KRW session — nothing to tear down.\n");
         return;
     }
@@ -5073,9 +5076,11 @@ static SettingsDarkTweaksResult settings_apply_dark_tweaks_from_defaults_locked(
 // removes the floor. Takes effect on the next respring and persists.
 static bool settings_apply_lock_screen_duration_body(long long seconds)
 {
-    if (!settings_ensure_kexploit()) {
-        printf("[LSD] kernel primitives were not acquired\n");
-        log_user("[LSD] Failed: kernel primitives were not acquired. Run the chain first.\n");
+    // On iOS 27 never start a silent chain here; the caller prompts and runs
+    // Terminus in the visible log window via settings_ensure_explicit_krw_async.
+    BOOL haveKRW = file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit();
+    if (!haveKRW) {
+        log_user("[LSD] Failed: kernel primitives were not acquired.\n");
         return false;
     }
     bool ok = false;
@@ -5632,7 +5637,7 @@ static void settings_reset_sbc_defaults(void)
 
 static bool settings_apply_ota_disabled_body(BOOL disable)
 {
-    if (!settings_ensure_kexploit()) {
+    if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
         printf("[OTA] kernel primitives were not acquired\n");
         log_user("[OTA] Failed: kernel primitives were not acquired. Please try running chain again.\n");
         return false;
@@ -5645,7 +5650,7 @@ static bool settings_apply_ota_disabled_body(BOOL disable)
 }
 
 // File-local since the OTA package stopped committing through the install
-// queue; settings_run_ota_action() below is the only caller.
+// queue; -[SettingsViewController performOTAWrite:] is the only caller.
 static BOOL settings_apply_ota_disabled(BOOL disable)
 {
     if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
@@ -5661,8 +5666,10 @@ static BOOL settings_apply_ota_disabled(BOOL disable)
 }
 
 // Reads current OTA state. Returns 0/1/2 (see darksword_ota_read_disabled) or a
-// negative sentinel: -3 = another action running, -2 = no kernel access,
-// -1 = filesystem access denied / read failed.
+// negative sentinel: -3 = another action running, -2 = no filesystem access,
+// -1 = filesystem access worked but the plist could not be read/parsed.
+// Cached root tokens are enough; a parked session is recovered only when the
+// token path fails. A fresh exploit is never started by a status read.
 static int settings_read_ota_status(void)
 {
     if (__sync_val_compare_and_swap(&g_settings_actions_running, kSettingsLockFree, kSettingsLockAction)) {
@@ -5670,11 +5677,13 @@ static int settings_read_ota_status(void)
         return -3;
     }
     @try {
-        if (!settings_ensure_kexploit_for_read()) {
-            printf("[OTA] status read: no kernel access; not running the exploit for a read\n");
-            return -2;
-        }
-        return darksword_ota_read_disabled();
+        int status = darksword_ota_read_disabled();
+        if (status != -2) return status;
+        // The token path had no access. Recover a live/parked session and
+        // retry once; no fresh chain is started for a read.
+        if (settings_ensure_kexploit_for_read())
+            status = darksword_ota_read_disabled();
+        return status;
     } @finally {
         __sync_lock_release(&g_settings_actions_running);
     }
@@ -5720,22 +5729,6 @@ static long settings_automation_banners_action(SettingsAutomationBannersOp op)
         __sync_lock_release(&g_settings_actions_running);
     }
     return result;
-}
-
-static void settings_run_ota_action(BOOL disable)
-{
-    dispatch_async(dispatch_get_global_queue(0, 0), ^{
-        log_user("[OTA] %s OTA updates.\n", disable ? "Disabling" : "Enabling");
-        bool ok = settings_apply_ota_disabled(disable);
-        printf("[SETTINGS] OTA %s result=%d\n", disable ? "disable" : "enable", ok);
-        if (ok) {
-            log_user("[OK] OTA updates %s. Respring or reboot required for changes to take effect.\n",
-                     disable ? "disabled" : "enabled");
-        } else {
-            log_user("[FAIL] OTA %s failed — see log for [OTA] lines (likely sandbox patch or disabled.plist write).\n",
-                     disable ? "disable" : "enable");
-        }
-    });
 }
 
 static void settings_nano_set_defaults_values(NSInteger maxV, NSInteger minV, NSInteger minChipV, NSInteger minQuickV)
@@ -5793,8 +5786,8 @@ static BOOL settings_apply_nano_registry_internal(BOOL apply, BOOL *cachePushedO
     }
 
     @try {
-        if (!settings_ensure_kexploit()) {
-            log_user("[NANO] Failed: kernel primitives were not acquired. Please try running chain again.\n");
+        if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
+            log_user("[NANO] Failed: kernel primitives were not acquired. Run Terminus first.\n");
             return NO;
         }
 
@@ -5842,17 +5835,6 @@ static BOOL settings_apply_nano_registry_internal(BOOL apply, BOOL *cachePushedO
     }
 }
 
-// Installer path: still YES when only the cfprefsd push failed (the write
-// succeeded; re-queueing would not help), but the run's completion reports it
-// through the preflight note instead of a clean "Done".
-BOOL settings_apply_nano_registry_now(BOOL apply)
-{
-    BOOL pushed = YES;
-    BOOL ok = settings_apply_nano_registry_internal(apply, &pushed);
-    if (ok && !pushed) settings_note_run_preflight_failure(kSettingsNanoCachePushFailedMessage);
-    return ok;
-}
-
 static void settings_post_nano_action_complete(BOOL ok, BOOL pushed)
 {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -5877,8 +5859,8 @@ BOOL settings_apply_call_recording_sound_disabled(BOOL disabled)
     }
 
     @try {
-        if (!settings_ensure_kexploit()) {
-            log_user("[CALLREC] Failed: kernel primitives were not acquired. Please try running chain again.\n");
+        if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
+            log_user("[CALLREC] Failed: kernel primitives were not acquired. Run Terminus first.\n");
             return NO;
         }
         return call_recording_sound_set_disabled(disabled) ? YES : NO;
@@ -5942,7 +5924,7 @@ BOOL settings_apply_hide_home_bar_hidden(BOOL hidden)
             }
             return ok;
         }
-        if (!settings_ensure_kexploit()) {
+        if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
             log_user("[HOME BAR] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             return NO;
         }
@@ -6015,7 +5997,7 @@ static void settings_run_nano_steer_action(void)
             return;
         }
         @try {
-            if (!settings_ensure_kexploit()) {
+            if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
                 log_user("[NANO-STEER] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             } else {
                 (void)nano_registry_steer_new_watch_product_alias();
@@ -6044,7 +6026,7 @@ static void settings_run_nano_seed_action(void)
             return;
         }
         @try {
-            if (!settings_ensure_kexploit()) {
+            if (!(file_access_applies() ? settings_ensure_kexploit_for_read() : settings_ensure_kexploit())) {
                 log_user("[NANO-SEED] Failed: kernel primitives were not acquired. Please try running chain again.\n");
             } else {
                 NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
@@ -7611,7 +7593,7 @@ void settings_location_services_set_async(int desired, BOOL allowFullExploit,
             // the caller ask (in-app) or tell the user to open Cyanide.
             step(0.1f, @"Getting kernel ready", 0);
             BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(allowFullExploit)) {
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(allowFullExploit))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -7840,7 +7822,7 @@ void settings_unlock_filesystem_async(BOOL allowFullExploit,
             // Live or parked kernel access only, unless the user confirmed a
             // full run: opening a browser must not reboot an A18 device unasked.
             BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(allowFullExploit)) {
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(allowFullExploit))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -7886,11 +7868,120 @@ static void settings_simple_alert(UIViewController *presenter, NSString *title, 
     [presenter presentViewController:ac animated:YES completion:nil];
 }
 
-static void settings_run_exploit_with_log_confirmed(UIViewController *presenter, void (^completion)(BOOL ready))
+static __weak UIView *gSettingsFollowupProgressView;
+
+static void settings_remove_followup_progress(void)
+{
+    UIView *overlay = gSettingsFollowupProgressView;
+    gSettingsFollowupProgressView = nil;
+    if (overlay) [overlay removeFromSuperview];
+}
+
+static UIWindow *settings_followup_window(void)
+{
+    UIWindow *fallback = nil;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+            if (window.isKeyWindow && !window.hidden) return window;
+            if (!fallback && !window.hidden) fallback = window;
+        }
+    }
+    return fallback ?: UIApplication.sharedApplication.windows.firstObject;
+}
+
+// A short, non-blocking activity overlay for preflight checks and for the gap
+// between the Terminus log closing and the requested action showing its own UI.
+// It is a window-level overlay, so a follow-up alert or activity screen can
+// cover it; the caller removes it, and a timeout is the fallback.
+static void settings_show_activity_progress(NSString *titleText, NSString *detailText,
+                                            NSTimeInterval timeout)
+{
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_show_activity_progress(titleText, detailText, timeout);
+        });
+        return;
+    }
+    settings_remove_followup_progress();
+    UIWindow *window = settings_followup_window();
+    if (!window) return;
+
+    UIView *overlay = [[UIView alloc] initWithFrame:window.bounds];
+    overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    overlay.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.52];
+    overlay.userInteractionEnabled = NO;
+
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = [UIColor colorWithRed:0.09 green:0.10 blue:0.13 alpha:0.98];
+    card.layer.cornerRadius = 16.0;
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.12].CGColor;
+    card.clipsToBounds = YES;
+    [overlay addSubview:card];
+
+    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
+        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    spinner.color = [UIColor colorWithWhite:0.92 alpha:1.0];
+    [spinner startAnimating];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.text = titleText.length ? titleText : @"Working…";
+    title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    title.textColor = UIColor.whiteColor;
+    title.textAlignment = NSTextAlignmentCenter;
+
+    UILabel *detail = [[UILabel alloc] init];
+    detail.numberOfLines = 0;
+    detail.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+    detail.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
+    detail.textAlignment = NSTextAlignmentCenter;
+    detail.text = detailText.length ? detailText : @"Please wait…";
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ spinner, title, detail ]];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 10;
+    [card addSubview:stack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [card.centerXAnchor constraintEqualToAnchor:overlay.centerXAnchor],
+        [card.centerYAnchor constraintEqualToAnchor:overlay.centerYAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:overlay.leadingAnchor constant:32],
+        [card.trailingAnchor constraintLessThanOrEqualToAnchor:overlay.trailingAnchor constant:-32],
+        [stack.topAnchor constraintEqualToAnchor:card.topAnchor constant:24],
+        [stack.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-24],
+        [stack.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24],
+        [stack.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24],
+    ]];
+
+    [window addSubview:overlay];
+    gSettingsFollowupProgressView = overlay;
+    if (timeout <= 0) return;
+    __weak UIView *weakOverlay = overlay;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (gSettingsFollowupProgressView == weakOverlay)
+            settings_remove_followup_progress();
+    });
+}
+
+static void settings_show_followup_progress(NSString *toolName)
+{
+    NSString *detail = toolName.length
+        ? [NSString stringWithFormat:@"Continuing with %@…", toolName]
+        : @"Starting the requested action…";
+    settings_show_activity_progress(@"Kernel access ready", detail, 8.0);
+}
+
+static void settings_run_exploit_with_log_confirmed(UIViewController *presenter, NSString *followUp,
+                                                    void (^completion)(BOOL ready))
 {
     g_settings_manual_exploit_running = YES;
     LogViewController *log = [[LogViewController alloc] init];
-    log.title = @"Run Exploit";
+    log.title = terminus_backend_target_supported() ? @"Run Terminus" : @"Run Exploit";
     UINavigationController *lnav = [[UINavigationController alloc] initWithRootViewController:log];
     __weak UINavigationController *weakNav = lnav;
     log.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
@@ -7919,25 +8010,29 @@ static void settings_run_exploit_with_log_confirmed(UIViewController *presenter,
                 UINavigationController *nav = weakNav;
                 if (ready && nav.presentingViewController) {
                     [nav.presentingViewController dismissViewControllerAnimated:YES completion:^{
-                        if (completion) completion(YES);
+                        if (completion) {
+                            settings_show_followup_progress(followUp);
+                            completion(YES);
+                        }
                     }];
                     return;
                 }
+                if (ready) settings_show_followup_progress(followUp);
                 if (completion) completion(ready);
             });
         });
     }];
 }
 
-static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason,
+static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason, NSString *followUp,
                                                 void (^completion)(BOOL ready));
 
 void settings_run_exploit_with_log(UIViewController *presenter, void (^completion)(BOOL ready))
 {
-    settings_run_exploit_with_log_reason(presenter, nil, completion);
+    settings_run_exploit_with_log_reason(presenter, nil, nil, completion);
 }
 
-static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason,
+static void settings_run_exploit_with_log_reason(UIViewController *presenter, NSString *reason, NSString *followUp,
                                                 void (^completion)(BOOL ready))
 {
     // On top of whatever is shown (e.g. the activity log), but never over an alert.
@@ -7972,26 +8067,32 @@ static void settings_run_exploit_with_log_reason(UIViewController *presenter, NS
         if (completion) completion(YES);
         return;
     }
-    if (!settings_device_is_a18_above()) {
-        // A run that can't reboot this device: no need to ask.
-        settings_run_exploit_with_log_confirmed(presenter, completion);
+    // On iOS 27 (Terminus) ALWAYS ask first, on every chip, then run in the
+    // visible log window. Never start a background chain without confirmation.
+    if (!settings_device_is_a18_above() && !file_access_applies()) {
+        settings_run_exploit_with_log_confirmed(presenter, followUp, completion);
         return;
     }
-    NSString *message = [NSString stringWithFormat:@"%@"
-                        @"Run the exploit now? No tweaks are applied, and the log is shown while it runs. "
-                        @"It can take a while.\n\n"
-                        @"On A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again.",
-                        reason.length ? [reason stringByAppendingString:@"\n\n"] : @""];
-    UIAlertController *ac = [UIAlertController alertControllerWithTitle:@"Run Exploit?" message:message
+    BOOL isTerminus = terminus_backend_target_supported();
+    NSString *runTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+    NSString *runButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+    NSString *engine = isTerminus ? @"Terminus" : @"the exploit";
+    NSString *a18Note = settings_device_is_a18_above()
+        ? @"\n\nOn A18 / M4 a run can reboot the device (about a 50/50 chance). If it does, just try again."
+        : @"";
+    NSString *message = [NSString stringWithFormat:@"%@Run %@ now? No tweaks are applied, and the log is shown while it runs. "
+                        @"It takes a minute; keep Cyanide open in the foreground.%@",
+                        reason.length ? [reason stringByAppendingString:@"\n\n"] : @"", engine, a18Note];
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:runTitle message:message
                                                          preferredStyle:UIAlertControllerStyleAlert];
     [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
         if (completion) completion(NO);
     }]];
     __weak UIViewController *weakPresenter = presenter;
-    [ac addAction:[UIAlertAction actionWithTitle:@"Run Exploit" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [ac addAction:[UIAlertAction actionWithTitle:runButton style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         UIViewController *p = weakPresenter;
         if (p) {
-            settings_run_exploit_with_log_confirmed(p, completion);
+            settings_run_exploit_with_log_confirmed(p, followUp, completion);
         } else if (completion) {
             // The user accepted, but the presenting scene disappeared before
             // UIKit could start the log. Never leave an external requester
@@ -8000,6 +8101,49 @@ static void settings_run_exploit_with_log_reason(UIViewController *presenter, NS
         }
     }]];
     [presenter presentViewController:ac animated:YES completion:nil];
+}
+
+void settings_ensure_explicit_krw_async(UIViewController *presenter,
+                                        NSString *toolName,
+                                        void (^completion)(BOOL ready))
+{
+    if (!completion) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL ready = settings_ensure_kexploit_for_read() && kexploit_krw_ready();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ready) { completion(YES); return; }
+            if (!settings_device_supported()) {
+                if (presenter) settings_simple_alert(presenter, @"Not Supported", settings_unsupported_message());
+                completion(NO);
+                return;
+            }
+            UIViewController *host = settings_active_presenter(presenter);
+            if (!host) { completion(NO); return; }
+            BOOL isTerminus = terminus_backend_target_supported();
+            NSString *runTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+            NSString *runButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+            NSString *msg = [NSString stringWithFormat:
+                @"%@ needs kernel access, and there is no active session.\n\n"
+                @"%@ now? Only kernel access is acquired — no tweaks are applied. "
+                @"It takes about 30–60 seconds; keep Cyanide open in the foreground. "
+                @"A failed run can restart the device.",
+                toolName ?: @"This action", runButton];
+            UIAlertController *ac = [UIAlertController alertControllerWithTitle:runTitle message:msg
+                                                                 preferredStyle:UIAlertControllerStyleAlert];
+            [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *a) {
+                (void)a;
+                completion(NO);
+            }]];
+            __weak UIViewController *weakHost = host;
+            [ac addAction:[UIAlertAction actionWithTitle:runButton style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                (void)a;
+                __strong typeof(weakHost) strongHost = weakHost;
+                if (!strongHost || g_settings_manual_exploit_running) { completion(NO); return; }
+                settings_run_exploit_with_log_confirmed(strongHost, toolName, completion);
+            }]];
+            [host presentViewController:ac animated:YES completion:nil];
+        });
+    });
 }
 
 BOOL settings_kernel_access_available(void)
@@ -8018,7 +8162,7 @@ static const void *kSettingsExploitOfferedKey = &kSettingsExploitOfferedKey;
 
 // The popup, once per screen. A screen still being pushed (no window yet, or
 // another popup up) is retried briefly instead of skipped.
-static void settings_offer_exploit_popup(UIViewController *tool, NSString *reason,
+static void settings_offer_exploit_popup(UIViewController *tool, NSString *reason, NSString *followUp,
                                          void (^done)(BOOL), int triesLeft)
 {
     if (!tool || objc_getAssociatedObject(tool, kSettingsExploitOfferedKey)) return;
@@ -8026,13 +8170,13 @@ static void settings_offer_exploit_popup(UIViewController *tool, NSString *reaso
         if (triesLeft <= 0) return;
         __weak UIViewController *weakTool = tool;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(400 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
-            settings_offer_exploit_popup(weakTool, reason, done, triesLeft - 1);
+            settings_offer_exploit_popup(weakTool, reason, followUp, done, triesLeft - 1);
         });
         return;
     }
     if (g_kexploit_done && kexploit_krw_session_active()) { done(YES); return; }   // live only (see above)
     objc_setAssociatedObject(tool, kSettingsExploitOfferedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    settings_run_exploit_with_log_reason(tool, reason, done);
+    settings_run_exploit_with_log_reason(tool, reason, followUp, done);
 }
 
 BOOL settings_tool_exploit_was_offered(UIViewController *tool)
@@ -8047,7 +8191,7 @@ void settings_tool_needs_exploit(UIViewController *tool, UITableView *tableView,
     NSString *reason = [NSString stringWithFormat:@"%@ needs kernel access, and there is no saved session.", toolName];
     void (^again)(void) = [retry copy];
     void (^done)(BOOL) = ^(BOOL ready) { if (ready && again) again(); };
-    settings_offer_exploit_popup(tool, reason, done, 10);
+    settings_offer_exploit_popup(tool, reason, toolName, done, 10);
 }
 
 // Runs `work` inside SpringBoard for a tool screen (lara tools): live or saved
@@ -8071,8 +8215,8 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
         BOOL ok = NO;
         NSString *message = nil;
         @try {
-            BOOL kernelReady = settings_ensure_kexploit_for_read();
-            if (!kernelReady && !settings_tool_may_run_exploit(NO)) {
+            BOOL kernelReady = settings_ensure_kexploit_for_read() && kexploit_krw_ready();
+            if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(NO))) {
                 message = kSettingsFullExploitRequiredMessage;
                 return;
             }
@@ -8098,14 +8242,37 @@ void settings_springboard_tool_async(const char *tag, BOOL (^work)(void),
     });
 }
 
-// Daemons screen: launchd's disabled.plist. Like the File Browser, only a
-// live or parked kernel session is used unless the user confirmed a full run.
+// Daemon Manager write: launchd's disabled.plist. Writes may need APFS
+// owner/mode widening, so this path still requires a live or parked kernel
+// session (unless the user confirmed a full run). Reads use the token-first
+// settings_root_file_access_ready() gate instead.
 static BOOL settings_daemons_kernel_ready(BOOL allowFullExploit, NSString **message)
 {
-    if (settings_ensure_kexploit_for_read()) return YES;
-    if (!settings_tool_may_run_exploit(allowFullExploit)) { *message = kSettingsFullExploitRequiredMessage; return NO; }
-    if (settings_ensure_kexploit()) return YES;
-    *message = @"Kernel access could not be acquired. Run the chain, then try again.";
+    if (settings_ensure_kexploit_for_read() && kexploit_krw_ready()) return YES;
+    // iOS 27/Terminus NEVER runs a fresh chain silently from a tool callback:
+    // callers get kSettingsFullExploitRequiredMessage and must confirm with
+    // the user and run in the visible log window.
+    if (!file_access_applies() && settings_tool_may_run_exploit(allowFullExploit) && settings_ensure_kexploit()) return YES;
+    if (message) *message = kSettingsFullExploitRequiredMessage;
+    return NO;
+}
+
+// Root file access for reads and for operations that can run with only a
+// lifted sandbox. Cached Terminus root tokens / hotd0g need no kernel session;
+// only when they fail do we recover a live/parked session. Non-Terminus builds
+// still need kernel access for the in-place sandbox patch, so that route keeps
+// the old live/parked gate. Never starts a fresh chain on iOS 27.
+static BOOL settings_root_file_access_ready(BOOL allowFullExploit, NSString **message)
+{
+    if (terminus_backend_target_supported()) {
+        if (darksword_prepare_var_rw()) return YES;
+        if (settings_ensure_kexploit_for_read() && darksword_prepare_var_rw()) return YES;
+        if (message) *message = kSettingsFullExploitRequiredMessage;
+        return NO;
+    }
+    if (settings_ensure_kexploit_for_read() && kexploit_krw_ready()) return YES;
+    if (settings_tool_may_run_exploit(allowFullExploit) && settings_ensure_kexploit()) return YES;
+    if (message) *message = kSettingsFullExploitRequiredMessage;
     return NO;
 }
 
@@ -8158,7 +8325,10 @@ static NSDictionary<NSString *, NSString *> *settings_launchd_job_programs(void)
 static NSDictionary *settings_daemons_running(void)
 {
     int cap = 4096;
-    procmgr_entry_t *buf = calloc((size_t)cap, sizeof(procmgr_entry_t));
+    // iOS 27: never run procmgr_list here (it brings up init_xpf/ksafe and the
+    // allproc walk is unverified on Terminus, especially under MTE). Rows show
+    // "status unknown"; enabled/disabled state and saving come from disabled.plist.
+    procmgr_entry_t *buf = file_access_applies() ? NULL : calloc((size_t)cap, sizeof(procmgr_entry_t));
     int n = buf ? procmgr_list(buf, cap) : -1;
     // Without the process list the job list still says which labels exist
     // here: keep that ("missing"), and mark every row's run state unknown.
@@ -8225,7 +8395,7 @@ void settings_daemons_read_async(BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                if (settings_daemons_kernel_ready(allowFullExploit, &message)) {
+                if (settings_root_file_access_ready(allowFullExploit, &message)) {
                     disabled = launchd_disabled_read();
                     if (!disabled) message = @"The list of disabled daemons could not be read. Check the log.";
                     else running = settings_daemons_running();
@@ -8462,8 +8632,10 @@ void settings_daemons_apply_async(NSDictionary<NSString *, NSNumber *> *changes,
                     log_user("[DAEMONS] Disabling %lu, enabling %lu daemon(s)…\n",
                              (unsigned long)off, (unsigned long)(snapshot.count - off));
                     ok = launchd_disabled_apply(snapshot);
+                    NSString *otaErr = darksword_ota_last_error();
                     message = ok ? @"Saved. Restart the device to apply."
-                                 : @"disabled.plist could not be written. Check the log.";
+                                 : (otaErr.length ? [NSString stringWithFormat:@"disabled.plist could not be written: %@", otaErr]
+                                                  : @"disabled.plist could not be written. Check the log.");
                     log_user("%s %s\n", ok ? "[OK]" : "[FAIL]", message.UTF8String);
                 }
             } @finally {
@@ -8488,7 +8660,7 @@ static void settings_supervision_async(int op, BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                BOOL ready = (op < 0) ? settings_ensure_kexploit_for_read()
+                BOOL ready = (op < 0) ? settings_root_file_access_ready(allowFullExploit, &message)
                                       : settings_daemons_kernel_ready(allowFullExploit, &message);
                 if (!ready) {
                     if (!message) message = @"Kernel access isn't active. Run the chain first, then try again.";
@@ -8529,7 +8701,7 @@ void settings_kernel_file_tool_async(const char *tag, BOOL allowFullExploit,
             message = @"Another action is already running. Try again when it has finished.";
         } else {
             @try {
-                if (settings_daemons_kernel_ready(allowFullExploit, &message)) {
+                if (settings_root_file_access_ready(allowFullExploit, &message)) {
                     ok = work(&message);
                 } else if (!message) {
                     message = @"Kernel access isn't active. Run the chain first, then try again.";
@@ -9255,7 +9427,7 @@ static void settings_schedule_live_apply_for_key(NSString *key)
                 // the tools may start one by themselves: never on A18/M4,
                 // where a run can reboot the device (settings_tool_may_run_exploit).
                 BOOL kernelReady = settings_ensure_kexploit_for_read();
-                if (!kernelReady && !settings_tool_may_run_exploit(NO)) {
+                if (!kernelReady && (file_access_applies() || !settings_tool_may_run_exploit(NO))) {
                     log_user("[LOCSIM] Target not refreshed: no saved kernel access. Run Exploit, then use Simulate Location.\n");
                     settings_post_actions_complete_async(NO, kSettingsFullExploitRequiredMessage);
                     settings_notify_package_queue_changed_async();
@@ -10526,29 +10698,6 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                     runCompletionMessage = @"Terminus VM dump complete.";
                     return;
                 }
-                if (passed && [d boolForKey:@"TerminusOffsetProbe"]) {
-                    // Read-only on-device offset reporter. Builds a device /
-                    // profile / kernel-R/W / RemoteCall-offset report, echoes
-                    // it to the user log (copyable), and saves a shareable
-                    // copy under Documents for attaching to a Terminus PR.
-                    log_user("[TERMINUS] Offset probe: starting\n");
-                    NSString *savedPath = nil;
-                    NSString *report = TerminusProberRunAndSave(YES, &savedPath);
-                    for (NSString *reportLine in
-                         [report componentsSeparatedByString:@"\n"]) {
-                        log_user("%s\n", reportLine.UTF8String ?: "");
-                    }
-                    if (savedPath.length) {
-                        log_user("[TERMINUS] Offset probe report saved: %s\n",
-                                 savedPath.UTF8String);
-                    }
-                    runSucceeded = YES;
-                    runCompletionMessage = savedPath.length ?
-                        [NSString stringWithFormat:
-                            @"Terminus offset report saved to %@", savedPath] :
-                        @"Terminus offset report generated (see log).";
-                    return;
-                }
                 if (passed && [d boolForKey:@"TerminusDuoObjCTest"]) {
                     if (TerminusDuoRemoteCallSupported()) {
                         log_user("[TERMINUS] Duo r_* layer test: starting\n");
@@ -11518,6 +11667,12 @@ BOOL settings_run_in_flight(void)
     return g_settings_actions_running == kSettingsLockRun;
 }
 
+BOOL settings_action_in_flight(void)
+{
+    return g_settings_actions_running != kSettingsLockFree ||
+           settings_cleanup_in_progress();
+}
+
 void settings_rerun_last_actions(void)
 {
     // Same mode and scope as the last run.
@@ -11616,6 +11771,7 @@ static NSString *settings_pretty_date_for_iso(NSString *iso)
 @property (nonatomic, strong) NSString *qlRawScript;
 @property (nonatomic, strong) NSMutableDictionary *qlValues;
 @property (nonatomic, strong) NSArray *qlParams;
+- (void)performOTAStatusReadOfferingRun:(BOOL)offerRun;
 @end
 
 // Keypad mock for the Passcode Style panel: draws the 3x4 Lock Screen gesture
@@ -11962,7 +12118,7 @@ static NSString * const kProcMgrAutoRefreshSecondsKey = @"procmgrAutoRefreshSeco
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.title = @"Process Viewer";
+    self.title = @"Kernel Viewer";
     self.allProcs = @[];
     self.procs = @[];
     self.filter = @"";
@@ -14160,9 +14316,237 @@ static NSDictionary *pm_root_entry_dict(NSString *name, const struct stat *lst,
     return d;
 }
 
+BOOL settings_root_browser_available(void)
+{
+    return !file_access_applies() || terminus_backend_target_supported();
+}
+
+// iOS 27 local root-token file access. Consumed Terminus root tokens lift the
+// app sandbox MAC for this process; Unix DAC still applies (we run as mobile,
+// uid 501), so root-only 0700 folders still fail with EACCES and say so.
+static BOOL pm_local_root_ensure_access(NSString **errorOut)
+{
+    if ([NSThread isMainThread]) {
+        if (errorOut) *errorOut = @"Root file access must not run on the main thread.";
+        return NO;
+    }
+    NSString *sbxErr = nil;
+    if (terminus_sbx_escape(&sbxErr)) return YES;
+    // Cached tokens for this boot are consumed inside terminus_sbx_escape
+    // without KRW. Only when that fails, try recovering live/parked KRW and
+    // retry once; browsing never starts a fresh exploit chain by itself.
+    if (settings_ensure_kexploit_for_read() && terminus_sbx_escape(&sbxErr)) return YES;
+    NSString *msg = sbxErr.length ? sbxErr
+        : @"Root sandbox access isn't open yet. Run Terminus from Home first.";
+    log_user("[FILES] root token access failed: %s\n", msg.UTF8String);
+    if (errorOut) *errorOut = msg;
+    return NO;
+}
+
+static NSString *pm_local_errno_text(const char *what, int err)
+{
+    return [NSString stringWithFormat:@"%s: %s", what, strerror(err > 0 ? err : EIO)];
+}
+
+static NSArray<NSDictionary *> *pm_local_root_list(NSString *path, BOOL *incompleteOut, NSString **errorOut)
+{
+    if (incompleteOut) *incompleteOut = NO;
+    if (!pm_root_path_ok(path)) {
+        if (errorOut) *errorOut = @"Path is not absolute or too long.";
+        return nil;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return nil;
+
+    struct stat lst, st; BOOL haveSt = NO;
+    if (lstat(path.fileSystemRepresentation, &lst) != 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("lstat", errno);
+        return nil;
+    }
+    if (S_ISLNK(lst.st_mode)) haveSt = (stat(path.fileSystemRepresentation, &st) == 0);
+    if (!(S_ISDIR(lst.st_mode) || (S_ISLNK(lst.st_mode) && haveSt && S_ISDIR(st.st_mode)))) {
+        if (errorOut) *errorOut = @"Not a folder.";
+        return nil;
+    }
+    DIR *dir = opendir(path.fileSystemRepresentation);
+    if (!dir) {
+        int err = errno;
+        log_user("[FILES] root-token opendir %s failed errno=%d\n", path.fileSystemRepresentation, err);
+        NSString *text = pm_local_errno_text("opendir", err);
+        if (err == EACCES || err == EPERM)
+            text = [text stringByAppendingString:@" (sandbox is lifted; Unix owner permissions still block uid mobile)"];
+        if (errorOut) *errorOut = text;
+        return nil;
+    }
+    NSMutableArray *entries = [NSMutableArray array];
+    BOOL incomplete = NO;
+    for (;;) {
+        if (entries.count >= kPMRootMaxEntries) {
+            errno = 0;
+            struct dirent *more = readdir(dir);
+            incomplete = (more != NULL || errno != 0);
+            break;
+        }
+        errno = 0;
+        struct dirent *ent = readdir(dir);
+        if (!ent) { incomplete = (errno != 0); break; }
+        const char *cname = ent->d_name;
+        if (!cname || !strcmp(cname, ".") || !strcmp(cname, "..")) continue;
+        NSString *n = @(cname);
+        if (n.length == 0) continue;
+        NSString *full = [path stringByAppendingPathComponent:n];
+        struct stat el, es; BOOL eHave = NO; NSString *link = nil;
+        if (lstat(full.fileSystemRepresentation, &el) != 0) {
+            [entries addObject:@{ @"name": n, @"statFailed": @YES }];
+            continue;
+        }
+        if (S_ISLNK(el.st_mode)) {
+            eHave = (stat(full.fileSystemRepresentation, &es) == 0);
+            char lbuf[1024];
+            ssize_t ln = readlink(full.fileSystemRepresentation, lbuf, sizeof(lbuf) - 1);
+            if (ln > 0) { lbuf[ln] = 0; link = @(lbuf); }
+        }
+        [entries addObject:pm_root_entry_dict(n, &el, &es, eHave, link)];
+    }
+    closedir(dir);
+    if (incompleteOut) *incompleteOut = incomplete;
+    return entries;
+}
+
+static NSData *pm_local_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut)
+{
+    if (truncatedOut) *truncatedOut = NO;
+    if (!pm_root_path_ok(path)) {
+        if (errorOut) *errorOut = @"Path is not absolute or too long.";
+        return nil;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return nil;
+
+    struct stat lst, st;
+    if (lstat(path.fileSystemRepresentation, &lst) != 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("lstat", errno);
+        return nil;
+    }
+    BOOL okType = S_ISREG(lst.st_mode) ||
+        (S_ISLNK(lst.st_mode) && stat(path.fileSystemRepresentation, &st) == 0 && S_ISREG(st.st_mode));
+    if (!okType) {
+        if (errorOut) *errorOut = @"Only regular files can be read as root.";
+        return nil;
+    }
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) {
+        if (errorOut) *errorOut = pm_local_errno_text("open", errno);
+        return nil;
+    }
+    struct stat fst;
+    if (fstat(fd, &fst) != 0 || !S_ISREG(fst.st_mode)) {
+        close(fd);
+        if (errorOut) *errorOut = @"Only regular files can be read as root.";
+        return nil;
+    }
+#ifdef SF_DATALESS
+    if (fst.st_flags & SF_DATALESS) {
+        close(fd);
+        if (errorOut) *errorOut = @"This file is not downloaded from iCloud.";
+        return nil;
+    }
+#endif
+    const size_t chunk = 64 * 1024;
+    uint8_t *buf = malloc(chunk);
+    if (!buf) { close(fd); if (errorOut) *errorOut = @"Out of memory."; return nil; }
+    NSMutableData *acc = [NSMutableData data];
+    BOOL readOK = YES, truncated = NO;
+    NSString *error = nil;
+    while (acc.length < maxBytes) {
+        if (pm_root_should_stop()) { error = @"Stopped: Cyanide left the foreground."; readOK = NO; break; }
+        size_t want = MIN(chunk, maxBytes - acc.length);
+        ssize_t n = read(fd, buf, want);
+        if (n < 0) { error = pm_local_errno_text("read", errno); readOK = NO; break; }
+        if (n == 0) break;
+        [acc appendBytes:buf length:(NSUInteger)n];
+    }
+    if (readOK && acc.length >= maxBytes) {
+        ssize_t more = read(fd, buf, 1);
+        truncated = (more != 0);
+    }
+    free(buf);
+    close(fd);
+    if (!readOK) { if (errorOut) *errorOut = error; return nil; }
+    if (truncatedOut) *truncatedOut = truncated;
+    return acc;
+}
+
+// Removes installd's free-profile mark on a .app bundle directory. Root
+// sandbox tokens lift MAC; when the bundle is root-owned, uid/gid are widened
+// via the Terminus APFS inode helper for the one removexattr call and restored
+// immediately afterwards, verifying both owner and xattr removal with stat.
+static BOOL pm_local_root_remove_app_xattr(NSString *path, const char *name, NSString **errorOut)
+{
+    if (!pm_root_path_ok(path) || !name || !name[0] || strlen(name) >= 256) {
+        if (errorOut) *errorOut = @"Invalid path or attribute name.";
+        return NO;
+    }
+    NSString *standard = path.stringByStandardizingPath;
+    BOOL inBundles = [standard hasPrefix:@"/var/containers/Bundle/Application/"] ||
+                     [standard hasPrefix:@"/private/var/containers/Bundle/Application/"];
+    if (!inBundles || ![standard.pathExtension isEqualToString:@"app"]) {
+        if (errorOut) *errorOut = @"App Limit marks can only be removed on installed .app bundles.";
+        return NO;
+    }
+    if (!pm_local_root_ensure_access(errorOut)) return NO;
+
+    const char *cp = path.fileSystemRepresentation;
+    if (removexattr(cp, name, XATTR_NOFOLLOW) == 0 || errno == ENOATTR) return YES;
+    int origErr = errno;
+
+    struct stat st;
+    if (lstat(cp, &st) != 0 || !S_ISDIR(st.st_mode)) {
+        if (errorOut) *errorOut = pm_local_errno_text("removexattr", errno);
+        return NO;
+    }
+    log_user("[LARA] removexattr %s failed errno=%d; trying temporary owner widen\n", cp, origErr);
+
+    mode_t origPerm = st.st_mode & 07777;
+    BOOL modeWidened = NO, ownerWidened = NO;
+    BOOL chownedBack = YES, chmoddedBack = YES;
+    int rc = -1, rmErr = 0;
+    if (st.st_uid != getuid()) {
+        if (terminus_apfs_chown(cp, getuid(), st.st_gid) != 0) {
+            if (errorOut) *errorOut = @"Could not temporarily grant access to the app bundle (APFS chown failed).";
+            return NO;
+        }
+        ownerWidened = YES;
+    }
+    if ((origPerm & S_IWUSR) == 0) {
+        if (terminus_apfs_chmod(cp, origPerm | S_IWUSR) == 0) modeWidened = YES;
+    }
+    errno = 0;
+    rc = removexattr(cp, name, XATTR_NOFOLLOW);
+    rmErr = errno;
+    if (rc != 0 && rmErr == ENOATTR) rc = 0;
+
+    if (modeWidened) chmoddedBack = (terminus_apfs_chmod(cp, origPerm) == 0);
+    if (ownerWidened) chownedBack = (terminus_apfs_chown(cp, st.st_uid, st.st_gid) == 0);
+
+    struct stat after;
+    BOOL attrsRestored = (lstat(cp, &after) == 0) &&
+        after.st_uid == st.st_uid && after.st_gid == st.st_gid &&
+        (after.st_mode & 07777) == origPerm && chownedBack && chmoddedBack;
+    BOOL gone = (getxattr(cp, name, NULL, 0, 0, XATTR_NOFOLLOW) < 0 && errno == ENOATTR);
+
+    log_user("[LARA] removexattr %s rc=%d attrsRestored=%d xattrGone=%d\n", cp, rc, attrsRestored, gone);
+    if (rc == 0 && gone && attrsRestored) return YES;
+    if (errorOut) *errorOut = attrsRestored
+        ? pm_local_errno_text("removexattr", rc == 0 ? ENOATTR : rmErr)
+        : @"The app bundle's owner/mode could not be verified after the attempt; restart and check the log.";
+    return NO;
+}
+
 NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *incompleteOut, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+        return pm_local_root_list(path, incompleteOut, errorOut);
+    }
     if (incompleteOut) *incompleteOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14263,7 +14647,10 @@ NSArray<NSDictionary *> *settings_root_list_directory(NSString *path, BOOL *inco
 
 NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *truncatedOut, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return nil; }
+        return pm_local_root_read_file(path, maxBytes, truncatedOut, errorOut);
+    }
     if (truncatedOut) *truncatedOut = NO;
     if (!pm_root_path_ok(path)) {
         if (errorOut) *errorOut = @"Path is not absolute or too long.";
@@ -14350,7 +14737,10 @@ NSData *settings_root_read_file(NSString *path, NSUInteger maxBytes, BOOL *trunc
 // follows a symlink. A missing attribute counts as removed.
 BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **errorOut)
 {
-    if (file_access_applies()) { if (errorOut) *errorOut = kPMRootUnavailable; return NO; }
+    if (file_access_applies()) {
+        if (!terminus_backend_target_supported()) { if (errorOut) *errorOut = kPMRootUnavailable; return NO; }
+        return pm_local_root_remove_app_xattr(path, name, errorOut);
+    }
     if (!pm_root_path_ok(path) || !name || !name[0] || strlen(name) >= 256) {
         if (errorOut) *errorOut = @"Invalid path or attribute name.";
         return NO;
@@ -15197,6 +15587,14 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 
 - (void)runLockScreenDurationApply:(BOOL)remove
 {
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Lock Screen Duration", ^(BOOL ready) {
+        if (ready) [weakSelf performLockScreenDurationApply:remove];
+    });
+}
+
+- (void)performLockScreenDurationApply:(BOOL)remove
+{
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     long long seconds = remove ? 0 : settings_lock_duration_value(d);
     __weak typeof(self) weakSelf = self;
@@ -15230,6 +15628,14 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 - (void)runLockScreenDurationRead
 {
     __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Lock Screen Duration", ^(BOOL ready) {
+        if (ready) [weakSelf performLockScreenDurationRead];
+    });
+}
+
+- (void)performLockScreenDurationRead
+{
+    __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
         long long v = settings_read_lock_screen_duration();
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -15252,7 +15658,119 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
     });
 }
 
+// Progress screen + on-screen result for the OTA write itself (same manual
+// completion path as Supervision). Never leave the user watching a silent tap.
+- (void)performOTAWrite:(BOOL)disable
+{
+    [self presentActivityLogWithCompletion:^{
+        log_user("[OTA] %s OTA updates…\n", disable ? "Disabling" : "Enabling");
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL ok = settings_apply_ota_disabled(disable);
+            NSString *message = ok
+                ? (disable
+                    ? @"OTA updates disabled. Reboot (or a userspace restart) is required for changes to take effect."
+                    : @"OTA updates enabled. Reboot (or a userspace restart) is required for changes to take effect.")
+                : @"Could not change OTA updates. Check the log above for [OTA], [SBX-T] and [APFS-T] lines.";
+            if (!ok && darksword_ota_last_error().length) {
+                message = [NSString stringWithFormat:@"OTA failed: %@", darksword_ota_last_error()];
+                log_user("%s\n", message.UTF8String);
+            }
+            printf("[SETTINGS] OTA %s result=%d\n", disable ? "disable" : "enable", ok);
+            settings_post_actions_complete_async(ok, message);
+        });
+    }];
+}
+
+// OTA Disable/Enable entry point. If KRW isn't already live/recoverable (or
+// served by the Terminus helper), ask before running a fresh chain, then show
+// the exploit log and only write after kernel access succeeded.
+- (void)runOTAAction:(BOOL)disable
+{
+    if (!settings_device_supported()) {
+        settings_simple_alert(self, @"OTA Updates", settings_unsupported_message());
+        return;
+    }
+    if (!daemon_catalog_ota_disable_supported()) {
+        settings_simple_alert(self, @"OTA Updates Unavailable",
+            @"This iOS version force-enables the Software Update daemons, so launchd starts them "
+            @"even when disabled.plist lists them. Disabling the other update labels cannot stop "
+            @"updates, so Cyanide does not offer this switch on this device.");
+        return;
+    }
+
+    BOOL isTerminus = terminus_backend_target_supported();
+    NSString *exploitTitle = isTerminus ? @"Run Terminus?" : @"Run Exploit?";
+    NSString *exploitButton = isTerminus ? @"Run Terminus" : @"Run Exploit";
+
+    __weak typeof(self) weakSelf = self;
+    settings_show_activity_progress(@"Preparing OTA Updates", @"Checking kernel access…", 30.0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        // Recover a live/parked session or attach the helper only; never start
+        // a fresh kernel chain behind the user's back.
+        BOOL ready = settings_ensure_kexploit_for_read() && kexploit_krw_ready();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf) {
+                settings_remove_followup_progress();
+                return;
+            }
+            settings_remove_followup_progress();
+            if (ready) {
+                [strongSelf performOTAWrite:disable];
+                return;
+            }
+
+            NSString *message = [NSString stringWithFormat:
+                @"OTA Updates edits launchd's disabled.plist and needs kernel access, and there is no active session.\n\n"
+                @"%@ now? Only kernel access is acquired — no tweaks are applied. It can take a minute, and a failed run can restart the device.",
+                exploitButton];
+            UIAlertController *ac = [UIAlertController alertControllerWithTitle:exploitTitle
+                                                                        message:message
+                                                                 preferredStyle:UIAlertControllerStyleAlert];
+            [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            [ac addAction:[UIAlertAction actionWithTitle:exploitButton
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(UIAlertAction *_) {
+                __strong typeof(weakSelf) me = weakSelf;
+                if (!me) return;
+                settings_run_exploit_with_log_confirmed(me, @"OTA Updates", ^(BOOL exploitReady) {
+                    __strong typeof(weakSelf) inner = weakSelf;
+                    if (!inner) return;
+                    if (exploitReady) {
+                        [inner performOTAWrite:disable];
+                    } else {
+                        // Log screen stays open on failure so the reason is visible.
+                        log_user("[OTA] Kernel access was not acquired; disabled.plist was not changed. "
+                                 "Tap Disable or Enable OTA Updates again after a reboot if needed.\n");
+                    }
+                });
+            }]];
+            settings_present_controller(ac, strongSelf);
+        });
+    });
+}
+
 - (void)runOTAStatusRead
+{
+    if (!daemon_catalog_ota_disable_supported()) {
+        settings_simple_alert(self, @"OTA Updates Unavailable",
+            @"This iOS version force-enables the Software Update daemons, so launchd starts them "
+            @"even when disabled.plist lists them. A disabled.plist entry would not tell you "
+            @"whether updates are blocked.");
+        return;
+    }
+    settings_show_activity_progress(@"Checking OTA status", @"Looking for kernel access…", 30.0);
+    // Try cached root tokens first. performOTAStatusRead offers a full run
+    // only when no sandbox access exists at all.
+    [self performOTAStatusRead];
+}
+
+- (void)performOTAStatusRead
+{
+    [self performOTAStatusReadOfferingRun:YES];
+}
+
+- (void)performOTAStatusReadOfferingRun:(BOOL)offerRun
 {
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(0, 0), ^{
@@ -15260,10 +15778,21 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
         dispatch_async(dispatch_get_main_queue(), ^{
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (!strongSelf) return;
+            // The preflight "Checking…" state or the post-run continuation
+            // overlay has done its job; the prompt or result alert comes next.
+            settings_remove_followup_progress();
+            if (st == -2 && offerRun) {
+                // Cached tokens/hotd0g and a live/parked session all failed.
+                // Ask for the usual Terminus run, then read once more.
+                settings_ensure_explicit_krw_async(strongSelf, @"OTA Updates", ^(BOOL ready) {
+                    if (ready) [weakSelf performOTAStatusReadOfferingRun:NO];
+                });
+                return;
+            }
             NSString *msg;
             if (st == -3)      msg = @"Another action is running. Try again in a moment.";
-            else if (st == -2) msg = @"Kernel access isn't active. Run the chain first, then try again.";
-            else if (st < 0)   msg = @"Could not read OTA status — filesystem access was denied.";
+            else if (st == -2) msg = @"Could not read OTA status — no filesystem access. Run Terminus, then try again.";
+            else if (st < 0)   msg = @"Could not read OTA status — disabled.plist is unreadable or corrupt.";
             else if (st == 0)  msg = @"OTA updates are ENABLED (stock). The update daemons are not blocked.";
             else if (st == 1)  msg = @"OTA updates are DISABLED. All update daemons are blocked in launchd.";
             else               msg = @"OTA updates are PARTIALLY disabled — some update daemons are blocked but not all. Tap “Disable OTA Updates” to finish.";
@@ -15278,6 +15807,14 @@ BOOL settings_root_remove_xattr(NSString *path, const char *name, NSString **err
 }
 
 - (void)runAutomationBannersOp:(SettingsAutomationBannersOp)op
+{
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Automation Banners", ^(BOOL ready) {
+        if (ready) [weakSelf performAutomationBannersOp:op];
+    });
+}
+
+- (void)performAutomationBannersOp:(SettingsAutomationBannersOp)op
 {
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -15671,11 +16208,33 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
 
 - (NSArray<NSDictionary *> *)otaRows
 {
+    // iOS 27 launchd ignores disabled.plist for jobs marked
+    // DisableAllowed=false (com.apple.mobile.softwareupdated and
+    // com.apple.OTATaskingAgent on the boards checked). The two remaining
+    // labels cannot stop updates while those run, so the switch would make
+    // a promise the OS ignores. Don't offer it there.
+    if (!daemon_catalog_ota_disable_supported()) return @[];
     return @[
         @{ @"kind": @"button", @"title": @"Disable OTA Updates" },
         @{ @"kind": @"button", @"title": @"Enable OTA Updates" },
         @{ @"kind": @"button", @"title": @"Read Current Status",
            @"requiresKRW": @YES },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)callRecordingSoundRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Silence Disclosure Sounds", @"action": @"callrec-silence", @"destructive": @YES },
+        @{ @"kind": @"button", @"title": @"Restore Original Sounds",   @"action": @"callrec-restore" },
+    ];
+}
+
+- (NSArray<NSDictionary *> *)hideHomeBarRows
+{
+    return @[
+        @{ @"kind": @"button", @"title": @"Hide Home Bar",    @"action": @"homebar-hide" },
+        @{ @"kind": @"button", @"title": @"Restore Home Bar", @"action": @"homebar-restore" },
     ];
 }
 
@@ -16446,6 +17005,8 @@ static const NSInteger kPasscodePreviewRow = 1;
         case SectionSupervision: return self.supervisionRows;
         case SectionCarPlay: return self.carPlayRows;
         case SectionAutomationBanners: return self.automationBannersRows;
+        case SectionCallRecordingSound: return self.callRecordingSoundRows;
+        case SectionHideHomeBar: return self.hideHomeBarRows;
         case SectionSwitcherAutoClose: return self.switcherAutoCloseRows;
         case SectionLiveWP: return self.liveWPRows;
         case SectionQuickLoader: return self.quickLoaderRows;
@@ -16485,11 +17046,21 @@ static const NSInteger kPasscodePreviewRow = 1;
         @{ @"title": @"Drag Coefficient",   @"icon": @"dial.medium.fill",                    @"color": [UIColor systemIndigoColor], @"section": @(SectionDragCoefficient) },
         @{ @"title": @"Home Layout Extras", @"icon": @"square.dashed.inset.filled",          @"color": [UIColor systemPurpleColor], @"section": @(SectionLayoutExtras) },
         @{ @"title": @"Lock Screen Duration", @"icon": @"lock.rectangle.on.rectangle",       @"color": [UIColor systemIndigoColor], @"section": @(SectionLockScreenDuration) },
+        @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
         @{ @"title": @"Passcode Style",     @"icon": @"circle.grid.3x3.fill",                @"color": [UIColor systemPinkColor],   @"section": @(SectionPasscodeTheme) },
+        @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
+        @{ @"title": @"Watch Pairing",     @"icon": @"applewatch.radiowaves.left.and.right", @"color": [UIColor systemPurpleColor], @"section": @(SectionNanoRegistry) },
+        @{ @"title": @"Call Recording Sound", @"icon": @"speaker.slash.fill",               @"color": [UIColor systemRedColor],    @"section": @(SectionCallRecordingSound) },
+        @{ @"title": @"Hide Home Bar",      @"icon": @"line.3.horizontal",                   @"color": [UIColor systemGrayColor],   @"section": @(SectionHideHomeBar) },
     ];
 }
 
 UIViewController *settings_make_process_viewer(void)
+{
+    return [[CyanideProcessViewerController alloc] initWithStyle:UITableViewStylePlain];
+}
+
+UIViewController *settings_make_kernel_process_viewer(void)
 {
     return [[ProcessManagerViewController alloc] initWithStyle:UITableViewStylePlain];
 }
@@ -16508,10 +17079,17 @@ UIViewController *settings_make_daemons_viewer(void)
 // drops the MTE tag on iPhone18,x and newer and panicked the kernel (Kernel
 // tag check fault, Cyanide-terminus issue #1). They now use kptr_strip(),
 // which keeps the tag, but that is not yet confirmed on an MTE device. Until
-// it is, hide them there. Set to YES once Process Viewer, File Browser,
-// Daemon Manager, System Info and Cache Cleaner run clean on an iPhone 17 Pro
-// Max.
+// it is, hide them there. Process Viewer itself is userspace-only; only its
+// Kernel Viewer action needs the exploit and is gated here. Set to YES once
+// Kernel Viewer, File Browser, Daemon Manager, System Info and Cache Cleaner
+// run clean on an iPhone 17 Pro Max.
 static const BOOL kKernelToolsVerifiedOnMTE = NO;
+
+BOOL settings_kernel_process_viewer_available(void)
+{
+    if (ios27_unavailable_tool(@"kernelprocmgr")) return NO;
+    return kKernelToolsVerifiedOnMTE || !gKernelUsesMTE;
+}
 
 static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 {
@@ -16522,7 +17100,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
     static NSSet<NSString *> *tools;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        tools = [NSSet setWithArray:@[ @"procmgr", @"filebrowser", @"daemons",
+        tools = [NSSet setWithArray:@[ @"filebrowser", @"daemons",
                                        @"sysinfo", @"cleaner" ]];
     });
     NSString *custom = row[@"custom"];
@@ -16542,11 +17120,8 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
 - (NSArray<NSDictionary *> *)allSystemBundleRowsUnfiltered
 {
     return @[
-        @{ @"title": @"OTA Updates",       @"icon": @"icloud.slash.fill",    @"color": [UIColor systemGrayColor],   @"section": @(SectionOTA) },
         @{ @"title": @"Supervision",       @"icon": @"building.2.fill",      @"color": [UIColor systemIndigoColor], @"section": @(SectionSupervision) },
         @{ @"title": @"CarPlay without Siri", @"icon": @"car.fill",           @"color": [UIColor systemGreenColor],  @"section": @(SectionCarPlay) },
-        @{ @"title": @"Automation Banners", @"icon": @"bell.slash.fill",      @"color": [UIColor systemOrangeColor], @"section": @(SectionAutomationBanners) },
-        @{ @"title": @"Watch Pairing",     @"icon": @"applewatch.radiowaves.left.and.right", @"color": [UIColor systemPurpleColor], @"section": @(SectionNanoRegistry) },
         // Process Viewer: shipped in 1.7.0 after the rounds 23–42 stability work
         // (launchd-hijack ABBA avoidance, tro-dance helper liveness, safe-detach
         // drains) — no longer WIP.
@@ -16554,7 +17129,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         @{ @"title": @"File Browser",      @"icon": @"folder.fill", @"color": [UIColor systemBlueColor], @"section": @(-1), @"custom": @"filebrowser" },
         @{ @"title": @"Daemon Manager",    @"icon": @"gearshape.2.fill", @"color": [UIColor systemTealColor], @"section": @(-1), @"custom": @"daemons" },
         @{ @"title": @"System Info",       @"icon": @"info.circle.fill", @"color": [UIColor systemGreenColor], @"section": @(-1), @"custom": @"sysinfo" },
-        @{ @"title": @"Cache Cleaner",     @"icon": @"trash.fill", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"cleaner" },
+        @{ @"title": file_access_applies() ? @"System Cleanup" : @"Cache Cleaner", @"icon": @"trash.fill", @"color": [UIColor systemCyanColor], @"section": @(-1), @"custom": @"cleaner" },
     ];
 }
 
@@ -16680,10 +17255,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
             return self.changelogExpanded ? n + 2 : 1;
         }
         case RootSectionActions:
-            // One extra "Terminus Offset Probe" action on the iOS 27 (Terminus)
-            // era only; the DarkSword-era builds (iOS 17-26) do not show it.
-            return ([NSProcessInfo processInfo].operatingSystemVersion.majorVersion
-                        >= 27) ? 6 : 5;
+            return 5;
         case RootSectionTweakBundles:   return (NSInteger)self.tweakBundleRows.count;
         case RootSectionInDev:         return (NSInteger)self.inDevBundleRows.count;
         case RootSectionSystemBundles:  return (NSInteger)self.systemBundleRows.count;
@@ -16783,15 +17355,40 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"(\"Notify When Run\", errors). Show Automation Banners turns them back on. "
                @"Run the chain at least once first so kernel access is active.";
     }
+    if (s == SectionCallRecordingSound) {
+        return @"Replaces the sounds iOS plays when a call recording starts and stops with silent ones. "
+               @"The change is written right away and stays after respring and reboot, though it may need one of them to take effect. "
+               @"Cyanide saves the originals in its own storage first; tap Restore Original Sounds before removing Cyanide, "
+               @"because the saved originals go with it.\n\n"
+               @"These sounds may be legally required where you or the other people on the call are. "
+               @"You are responsible for how you use this, at your own risk.\n\n"
+               @"Credits: YangJiiii (@duongduong0908) for EnsWilde and Disable Call Recording, "
+               @"@Little_34306 for the original concept, Cyanide port by zeroxjf.";
+    }
+    if (s == SectionHideHomeBar) {
+        return @"Hides the bar at the bottom of the screen. It needs a respring to show, "
+               @"and lasts until the next reboot. Restore Home Bar brings it back after another respring.\n\n"
+               @"The respring also removes tweaks that are applied in memory, so hide the bar first and apply those afterwards.\n\n"
+               @"Credits: C4ndyF1sh/ZeroCalories for the home bar target, jailbreakdotparty/dirtyZero for the "
+               @"page-zeroing idea, Cyanide port by zeroxjf.";
+    }
     if (s == SectionOTA) {
+        if (!daemon_catalog_ota_disable_supported()) {
+            return @"This iOS version force-enables the Software Update daemons "
+                   @"(DisableAllowed=false in the board's jetsam properties), so launchd starts "
+                   @"them even when disabled.plist lists them. Disabling the other update labels "
+                   @"cannot stop updates. Cyanide does not offer this switch on this device.";
+        }
         return @"Blocks or restores the launchd jobs that run over-the-air system updates. "
                @"Tap Disable OTA Updates to block them or Enable OTA Updates to restore them — "
                @"like Lock Screen Duration these are manual actions, written immediately with no "
                @"Run or Apply step, and the state persists across reboots. Read Current Status "
                @"reports whether the update daemons are currently blocked. "
-               @"Run the chain at least once first so kernel access is active. "
+               @"If kernel access isn't active yet, Cyanide asks before running Terminus "
+               @"and shows the exploit log and OTA progress. "
                @"Edits launchd disabled.plist; a reboot or userspace restart is required for "
-               @"changes to take effect.";
+               @"changes to take effect. A failed or partial write can affect which system "
+               @"services start, so use this at your own risk.";
     }
     if (s == SectionNanoRegistry) {
         return @"Changes the watchOS pairing range saved on this iPhone.\n\n"
@@ -16800,6 +17397,8 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
                @"99 raises the watchOS pairing ceiling. 23 keeps the generation-23 setup protocol accepted. "
                @"10 and 6 leave the legacy chip and multi-watch floors at their normal values.\n\n"
                @"Apple Watch Ultra 3 cannot pair on iOS versions below 26 at this time.\n\n"
+               @"This edits a system pairing file; Cyanide saves a .cyanide.bak backup beside it. "
+               @"The edit can fail or only partly apply, so use it at your own risk. "
                @"Respring or reboot after applying before you try to pair.";
     }
     if (s == SectionPowercuff) {
@@ -16842,7 +17441,7 @@ static BOOL settings_is_mte_hidden_tool(NSDictionary *row)
         return @"Video wallpaper ported from d1y/cyanide-ios. Select an MP4, MOV, or M4V; Cyanide copies it into Documents/LiveWP and plays it in SpringBoard while the RemoteCall session stays alive.";
     }
     if (s == SectionPasscodeTheme) {
-        return @"Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals.";
+        return @"Replaces the Lock Screen keypad artwork with a style you import here. Every write is verified, and each keypad original is saved before the first change so Restore Original Digits can put the stock art back. Run the chain at least once first so kernel access is active. Lock and unlock (or respring) to see the change; touch and hold Import Originals to erase the saved originals. Reinstalling Cyanide also deletes them, so export them first.\n\nCredits: ruter and neonmodder123 (Lara), leonardob8777-bit (Eagle), Cyanide port by FleetingDreamso.";
     }
     return nil;
 }
@@ -19352,15 +19951,6 @@ void cyanide_present_contact(UIViewController *host)
             symbol = @"arrow.down.circle.fill";
             color  = UIColor.systemBlueColor;
             cell.textLabel.text = @"Check for Updates";
-        } else {
-            // Row 5 (iOS 27 / Terminus era only -- see numberOfRowsInSection).
-            // Read-only device/profile/offset report for contributors.
-            rowEnabled = supported;
-            symbol = @"doc.text.magnifyingglass";
-            color  = UIColor.systemTealColor;
-            cell.textLabel.text = @"Terminus Offset Probe";
-            cell.detailTextLabel.text = supported ? @"Share a report for new-device support"
-                                                  : @"Unsupported device";
         }
 
         UIColor *effectiveColor = rowEnabled ? color : UIColor.tertiaryLabelColor;
@@ -19413,13 +20003,11 @@ void cyanide_present_contact(UIViewController *host)
         NSString *action = row[@"action"];
         if (indexPath.section == SectionNanoRegistry &&
             [action isEqualToString:@"nano-load"]) {
-            rowSupported = settings_nano_load_override_enabled();
+            rowSupported = file_access_applies() || settings_nano_load_override_enabled();
         }
-        // Read-only queries need a KRW session but must never start one --
-        // see settings_ensure_kexploit_for_read(). Grey them out until the
-        // chain has run (or a parked session is recoverable) so the button
-        // reads as unavailable instead of silently doing nothing.
-        if (rowSupported && [row[@"requiresKRW"] boolValue]) {
+        // On iOS 27 requiresKRW rows stay tappable: tapping asks to Run Terminus
+        // via settings_ensure_explicit_krw_async instead of sitting greyed out.
+        if (rowSupported && [row[@"requiresKRW"] boolValue] && !file_access_applies()) {
             rowSupported = settings_krw_available_without_exploit();
         }
         UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"button" forIndexPath:dequeuePath];
@@ -20065,14 +20653,80 @@ void cyanide_present_contact(UIViewController *host)
     [self presentActivityLogWithCompletion:nil];
 }
 
+// Runs a file tweak behind the activity log, which then shows the result.
+- (void)runOneShotTweakNamed:(NSString *)name
+          promptsForRespring:(BOOL)promptsForRespring
+                 successText:(NSString *)successText
+                        work:(BOOL (^)(void))work
+{
+    [self presentActivityLogPromptingForHomeBarRespring:promptsForRespring completion:^{
+        // Lets a file write that has started finish if the app is left.
+        __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
+        void (^endTask)(void) = ^{
+            if (task == UIBackgroundTaskInvalid) return;
+            [UIApplication.sharedApplication endBackgroundTask:task];
+            task = UIBackgroundTaskInvalid;
+        };
+        task = [UIApplication.sharedApplication beginBackgroundTaskWithName:name expirationHandler:endTask];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            BOOL ok = work();
+            settings_post_actions_complete_async(ok, ok ? successText
+                : [NSString stringWithFormat:@"%@ failed. Check the log.", name]);
+            dispatch_async(dispatch_get_main_queue(), endTask);
+        });
+    }];
+}
+
+- (void)runCallRecordingSoundSilence:(BOOL)silence
+{
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Call Recording Sound", ^(BOOL ready) {
+        if (!ready) return;
+        [weakSelf runOneShotTweakNamed:@"Call Recording Sound"
+                     promptsForRespring:NO
+                           successText:silence ? @"Call recording sounds silenced." : @"Original call recording sounds restored."
+                                  work:^BOOL{ return settings_apply_call_recording_sound_disabled(silence); }];
+    });
+}
+
+// Silencing asks for the legal notice once; restoring never does.
+- (void)confirmCallRecordingSoundSilence:(BOOL)silence
+{
+    static NSString * const kAccepted = @"installer.callRecordingSoundDisclosureAccepted";
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if (!silence || [d boolForKey:kAccepted]) {
+        [self runCallRecordingSoundSilence:silence];
+        return;
+    }
+    UIAlertController *alert = [UIAlertController
+        alertControllerWithTitle:@"Call Recording Disclosure"
+                         message:@"Silencing call-recording disclosure sounds may violate consent, notice, or privacy laws where you live or where the call participants are located. Only use this where you have permission and understand the rules that apply to you.\n\nCyanide modifies CallServices system files and keeps a backup when possible. You can restore the original sounds from this page."
+                  preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"I Understand, Silence"
+                                              style:UIAlertActionStyleDestructive
+                                            handler:^(UIAlertAction *_) {
+        [d setBool:YES forKey:kAccepted];
+        [weakSelf runCallRecordingSoundSilence:YES];
+    }]];
+    settings_present_controller(alert, self);
+}
+
 - (void)presentActivityLogWithCompletion:(dispatch_block_t)completion
+{
+    [self presentActivityLogPromptingForHomeBarRespring:NO completion:completion];
+}
+
+- (void)presentActivityLogPromptingForHomeBarRespring:(BOOL)promptsForRespring
+                                           completion:(dispatch_block_t)completion
 {
     if (self.presentedViewController) {
         if ([self.presentedViewController isKindOfClass:UIAlertController.class]) {
             __weak typeof(self) weakSelf = self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(250 * NSEC_PER_MSEC)),
                            dispatch_get_main_queue(), ^{
-                [weakSelf presentActivityLogWithCompletion:completion];
+                [weakSelf presentActivityLogPromptingForHomeBarRespring:promptsForRespring completion:completion];
             });
             return;
         }
@@ -20081,6 +20735,7 @@ void cyanide_present_contact(UIViewController *host)
     }
 
     InstallProgressViewController *vc = [[InstallProgressViewController alloc] init];
+    vc.promptsForHideHomeBarRespring = promptsForRespring;
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
     nav.modalPresentationStyle = UIModalPresentationAutomatic;
     [self presentViewController:nav animated:YES completion:completion];
@@ -20349,9 +21004,6 @@ void cyanide_present_contact(UIViewController *host)
                                                         object:[PackageQueue sharedQueue]];
 }
 
-// Supervision page: Activate / Deactivate write the flag right away; Read
-// shows the current state. Kernel access only (no SpringBoard), live or
-// parked; a full exploit run only after the user agreed to it.
 // Lift CarPlay Lock-out: the same one-time lift as the Control Center
 // button, with the result shown in an alert.
 - (void)runCarPlayLift
@@ -20369,146 +21021,26 @@ void cyanide_present_contact(UIViewController *host)
     });
 }
 
-// Terminus Offset Probe: a read-only, shareable report for contributors adding
-// support for a new device/build. Brings up kernel R/W, dumps the device
-// identity, the matched profile and its capabilities, proof-of-KRW, and (when a
-// RemoteCall target exists) the runtime-resolved RemoteCall offsets, then hands
-// the saved file to a share sheet. No tweaks are applied.
-- (void)presentOffsetProbeLogAndRun
+// Supervision page: Activate / Deactivate write the flag right away; Read
+// shows the current state. Kernel access only (no SpringBoard), live or
+// parked; a full exploit run only after the user agreed to it.
+- (void)runSupervisionAction:(NSString *)action
 {
-    LogViewController *log = [[LogViewController alloc] init];
-    log.title = @"Offset Probe";
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:log];
-    __weak UINavigationController *weakNav = nav;
-    __weak LogViewController *weakLog = log;
-    log.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemDone
-                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
-        [weakNav.presentingViewController dismissViewControllerAnimated:YES completion:nil];
-    }]];
-    // Works from the start: the RemoteCall step has no time limit, and a run
-    // that hangs there is the one worth sharing. Until the report is finished
-    // it shares the log so far. finishedPath is only touched on main.
-    __block NSString *finishedPath = nil;
-    log.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-        initWithBarButtonSystemItem:UIBarButtonSystemItemAction
-                      primaryAction:[UIAction actionWithHandler:^(UIAction *a) {
-        LogViewController *lv = weakLog;
-        if (!lv || lv.presentedViewController) return;
-        NSString *text = nil;
-        NSString *path = finishedPath;
-        if (!path) {
-            text = [@"(offset probe log, report not finished)\n"
-                stringByAppendingString:log_inapp_buffer_snapshot() ?: @""];
-            path = TerminusProberWriteReportToDocuments(text);
-        }
-        id item = path.length ? (id)[NSURL fileURLWithPath:path] : (id)text;
-        UIActivityViewController *av = [[UIActivityViewController alloc]
-            initWithActivityItems:@[item] applicationActivities:nil];
-        av.popoverPresentationController.barButtonItem =
-            lv.navigationItem.rightBarButtonItem;
-        [lv presentViewController:av animated:YES completion:nil];
-    }]];
-
-    // The log can stay silent for minutes, so show a spinner and a running
-    // clock above the title until the report is done.
-    UIBarButtonItem *shareItem = log.navigationItem.rightBarButtonItem;
-    UIActivityIndicatorView *spinner = [[UIActivityIndicatorView alloc]
-        initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    [spinner startAnimating];
-    log.navigationItem.rightBarButtonItems =
-        @[shareItem, [[UIBarButtonItem alloc] initWithCustomView:spinner]];
-    log.navigationItem.prompt = @"Probe running… 0:00 (can take 5 minutes)";
-    NSDate *started = [NSDate date];
-    NSString *(^elapsed)(void) = ^NSString *{
-        int s = (int)-started.timeIntervalSinceNow;
-        return [NSString stringWithFormat:@"%d:%02d", s / 60, s % 60];
-    };
-    NSTimer *clock = [NSTimer timerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *t) {
-        LogViewController *lv = weakLog;
-        if (!lv) { [t invalidate]; return; }
-        lv.navigationItem.prompt = [NSString stringWithFormat:
-            @"Probe running… %@ (can take 5 minutes)", elapsed()];
-    }];
-    // Common modes: keeps ticking while the log is being scrolled.
-    [NSRunLoop.mainRunLoop addTimer:clock forMode:NSRunLoopCommonModes];
-    void (^stopRunning)(NSString *) = ^(NSString *status) {   // main thread only
-        [clock invalidate];
-        LogViewController *lv = weakLog;
-        lv.navigationItem.rightBarButtonItems = @[shareItem];
-        lv.navigationItem.prompt = status;
-    };
-
-    [self presentViewController:nav animated:YES completion:^{
-        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            if (!settings_try_claim_actions_lock(
-                    "Offset Probe",
-                    "[PROBE] Another action is already running; try again when it has finished.")) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    stopRunning(@"Not started: another action is running");
-                });
-                return;
-            }
-            NSString *report = nil;
-            NSString *savedPath = nil;
-            @try {
-                log_user("[PROBE] Generating Terminus offset report (no tweaks are applied)…\n");
-                report = TerminusProberGenerateReport(YES, ^(NSString *line) {
-                    log_user("%s\n", line.UTF8String ?: "");
-                });
-                savedPath = TerminusProberWriteReportToDocuments(report);
-            } @finally {
-                settings_release_actions_lock();
-            }
-            NSString *finalPath = savedPath;
-            NSString *finalReport = report;
-            dispatch_async(dispatch_get_main_queue(), ^{
-                stopRunning(finalReport.length
-                    ? [NSString stringWithFormat:@"Probe finished in %@. Tap share to send it.", elapsed()]
-                    : @"Probe stopped without a report");
-                if (!weakLog) return;
-                if (finalReport.length == 0) {
-                    log_user("[PROBE] No report was produced; nothing to share.\n");
-                    return;
-                }
-                if (finalPath.length) {
-                    finishedPath = finalPath;
-                    log_user("[PROBE] Report saved: %s\n", finalPath.UTF8String);
-                } else {
-                    log_user("[PROBE] Could not write a file; the share button sends the log.\n");
-                }
-                log_user("[PROBE] Tap the share button (top right) to send it.\n");
-            });
-        });
-    }];
-}
-
-- (void)runTerminusOffsetProbe
-{
-    if (!settings_device_supported()) {
-        settings_simple_alert(self, @"Not Supported", settings_unsupported_message());
+    if (!settings_device_supported()) return;
+    if ([action isEqualToString:@"supervision-read"]) {
+        // Reading the configuration profile only needs sandbox access.
+        // Cached Terminus tokens/hotd0g are enough; ask for a full run only
+        // from the read callback if none of those opened /private/var.
+        [self performSupervisionAction:action];
         return;
     }
-    UIAlertController *ac = [UIAlertController
-        alertControllerWithTitle:@"Terminus Offset Probe?"
-                         message:@"Brings up kernel R/W and collects a read-only device, "
-                                  "profile and offset report you can share with the project "
-                                  "to help add support for new devices. No tweaks are applied.\n\n"
-                                  "On A18 / M4 a run can reboot the device, and resolving the "
-                                  "RemoteCall offsets can require a reboot afterward."
-                  preferredStyle:UIAlertControllerStyleAlert];
-    [ac addAction:[UIAlertAction actionWithTitle:@"Cancel"
-                                           style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
-    [ac addAction:[UIAlertAction actionWithTitle:@"Run Probe"
-                                           style:UIAlertActionStyleDefault
-                                         handler:^(UIAlertAction *_) {
-        [weakSelf presentOffsetProbeLogAndRun];
-    }]];
-    settings_present_controller(ac, self);
+    settings_ensure_explicit_krw_async(self, @"Supervision", ^(BOOL ready) {
+        if (ready) [weakSelf performSupervisionAction:action];
+    });
 }
 
-- (void)runSupervisionAction:(NSString *)action
+- (void)performSupervisionAction:(NSString *)action
 {
     if (!settings_device_supported()) return;
     BOOL read = [action isEqualToString:@"supervision-read"];
@@ -20520,6 +21052,12 @@ void cyanide_present_contact(UIViewController *host)
         settings_supervision_async(-1, NO, ^(BOOL ok, int state, NSString *message) {
             typeof(self) me = weakSelf;
             if (!me) return;
+            if ([message isEqualToString:kSettingsFullExploitRequiredMessage]) {
+                settings_tool_needs_exploit(me, me.tableView, @"Supervision", ^{
+                    [weakSelf runSupervisionAction:action];
+                });
+                return;
+            }
             if (ok || !message) {
                 if (state == SupervisionStateCyanide) message = @"Supervised by " @SUPERVISION_ORGANIZATION_NAME @" (set by Cyanide).";
                 else if (state == SupervisionStateOther) message = @"Supervised by an organization, not by Cyanide. Cyanide leaves it alone.";
@@ -20612,6 +21150,42 @@ void cyanide_present_contact(UIViewController *host)
             [me reloadSectionOrAll:SectionGravityLite];
         });
     }];
+}
+
+- (void)performNanoLoadFromPlist
+{
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(0, 0), ^{
+        if (!settings_try_claim_actions_lock("NanoRegistry load",
+                                             "[NANO] Another action is already running.")) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
+                                  withRowAnimation:UITableViewRowAnimationNone];
+                [[NSNotificationCenter defaultCenter]
+                    postNotificationName:kSettingsActionsDidCompleteNotification object:nil];
+            });
+            return;
+        }
+        @try {
+            if (file_access_applies()) {
+                // Explicit KRW gate already confirmed a live session.
+                if (kexploit_krw_ready()) settings_nano_load_from_plist_into_defaults(YES);
+                else log_user("[NANO] Failed: kernel access not ready after confirmation.\n");
+            } else if (!settings_ensure_kexploit_recovery_only()) {
+                log_user("[NANO] Failed: parked KRW recovery was not acquired.\n");
+            } else {
+                settings_nano_load_from_plist_into_defaults(YES);
+            }
+        } @finally {
+            settings_release_actions_lock();
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [weakSelf.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
+                              withRowAnimation:UITableViewRowAnimationNone];
+            [[NSNotificationCenter defaultCenter]
+                postNotificationName:kSettingsActionsDidCompleteNotification object:nil];
+        });
+    });
 }
 
 - (void)runGravityLiteAction:(NSString *)action
@@ -21140,8 +21714,8 @@ void cyanide_present_contact(UIViewController *host)
                         : self.systemBundleRows);
                 NSDictionary *bundle = bundles[indexPath.row];
                 if ([bundle[@"custom"] isEqualToString:@"procmgr"]) {
-                    ProcessManagerViewController *pm = [[ProcessManagerViewController alloc] initWithStyle:UITableViewStylePlain];
-                    [self.navigationController pushViewController:pm animated:YES];
+                    [self.navigationController pushViewController:settings_make_process_viewer()
+                                                         animated:YES];
                     return;
                 }
                 if ([bundle[@"custom"] isEqualToString:@"sysinfo"]) {
@@ -21332,8 +21906,6 @@ void cyanide_present_contact(UIViewController *host)
             settings_present_controller(ac, self);
         } else if (indexPath.row == 4) {
             [[UpdateChecker shared] checkForUpdatesManuallyFrom:self];
-        } else if (indexPath.row == 5) {
-            [self runTerminusOffsetProbe];
         }
     }
 
@@ -21341,13 +21913,27 @@ void cyanide_present_contact(UIViewController *host)
         if (indexPath.row == 2) {
             [self runOTAStatusRead];
         } else {
-            settings_run_ota_action(indexPath.row == 0);
+            [self runOTAAction:indexPath.row == 0];
         }
         return;
     }
 
     if (indexPath.section == SectionCarPlay) {
         [self runCarPlayLift];
+        return;
+    }
+
+    if (indexPath.section == SectionCallRecordingSound) {
+        [self confirmCallRecordingSoundSilence:indexPath.row == 0];
+        return;
+    }
+
+    if (indexPath.section == SectionHideHomeBar) {
+        BOOL hide = indexPath.row == 0;
+        [self runOneShotTweakNamed:@"Hide Home Bar"
+                 promptsForRespring:YES
+                       successText:hide ? @"Home bar hidden. Respring to see it." : @"Respring to bring the home bar back."
+                              work:^BOOL{ return settings_apply_hide_home_bar_hidden(hide); }];
         return;
     }
 
@@ -21397,38 +21983,9 @@ void cyanide_present_contact(UIViewController *host)
         NSString *action = row[@"action"];
 
         if ([action isEqualToString:@"nano-load"]) {
-            if (!settings_nano_load_override_enabled()) {
-                log_user("[NANO] Load Current Override requires parked KRW recovery; button is disabled until recovery is available.\n");
-                return;
-            }
-            dispatch_async(dispatch_get_global_queue(0, 0), ^{
-                if (!settings_try_claim_actions_lock("NanoRegistry load",
-                                                     "[NANO] Another action is already running.")) {
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
-                                      withRowAnimation:UITableViewRowAnimationNone];
-                        [[NSNotificationCenter defaultCenter]
-                            postNotificationName:kSettingsActionsDidCompleteNotification
-                                          object:nil];
-                    });
-                    return;
-                }
-                @try {
-                    if (!settings_ensure_kexploit_recovery_only()) {
-                        log_user("[NANO] Failed: parked KRW recovery was not acquired.\n");
-                    } else {
-                        settings_nano_load_from_plist_into_defaults(YES);
-                    }
-                } @finally {
-                    settings_release_actions_lock();
-                }
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0]
-                                  withRowAnimation:UITableViewRowAnimationNone];
-                    [[NSNotificationCenter defaultCenter]
-                        postNotificationName:kSettingsActionsDidCompleteNotification
-                                      object:nil];
-                });
+            __weak typeof(self) weakSelf = self;
+            settings_ensure_explicit_krw_async(self, @"Watch Pairing", ^(BOOL ready) {
+                if (ready) [weakSelf performNanoLoadFromPlist];
             });
         } else if ([action isEqualToString:@"nano-preset-newer"]) {
             settings_nano_set_defaults_values(kNanoPresetNewerMaxPairing,
@@ -21448,22 +22005,36 @@ void cyanide_present_contact(UIViewController *host)
                                  message:@"Saves these watchOS pairing settings on this iPhone. Respring or reboot afterwards before trying to pair."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Apply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-                settings_run_nano_apply_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_ensure_explicit_krw_async(strongSelf, @"Watch Pairing", ^(BOOL ready) {
+                    if (ready) settings_run_nano_apply_action();
+                });
             }]];
             settings_present_controller(ac, self);
         } else if ([action isEqualToString:@"nano-probe"]) {
-            settings_run_nano_probe_action();
+            settings_ensure_explicit_krw_async(self, @"Watch Pairing Probe", ^(BOOL ready) {
+                if (ready) settings_run_nano_probe_action();
+            });
         } else if ([action isEqualToString:@"nano-steer"]) {
-            settings_run_nano_steer_action();
+            settings_ensure_explicit_krw_async(self, @"Watch Pairing", ^(BOOL ready) {
+                if (ready) settings_run_nano_steer_action();
+            });
         } else if ([action isEqualToString:@"nano-seed"]) {
             UIAlertController *ac = [UIAlertController
                 alertControllerWithTitle:@"Seed Compatibility Index?"
                                  message:@"Adds this phone's product type to the local NanoRegistry compatibility-index MobileAsset and saves a .cyanide.bak backup beside the original file."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Seed" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
-                settings_run_nano_seed_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_ensure_explicit_krw_async(strongSelf, @"Watch Pairing", ^(BOOL ready) {
+                    if (ready) settings_run_nano_seed_action();
+                });
             }]];
             settings_present_controller(ac, self);
         } else if ([action isEqualToString:@"nano-clear"]) {
@@ -21472,8 +22043,13 @@ void cyanide_present_contact(UIViewController *host)
                                  message:@"Removes the saved Watch Pairing Override without touching the rest of your watch data. Respring or reboot afterwards."
                           preferredStyle:UIAlertControllerStyleAlert];
             [ac addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            __weak typeof(self) weakSelf = self;
             [ac addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
-                settings_run_nano_clear_action();
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                settings_ensure_explicit_krw_async(strongSelf, @"Watch Pairing", ^(BOOL ready) {
+                    if (ready) settings_run_nano_clear_action();
+                });
             }]];
             settings_present_controller(ac, self);
         }

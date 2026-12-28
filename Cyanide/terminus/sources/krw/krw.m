@@ -1103,10 +1103,13 @@ static void KSLideLogToContext(void *opaque, const char *message) {
 
 - (BOOL)downloadKernelcacheToURL:(NSURL *)url
                          machine:(NSString *)machine
-                           build:(NSString *)build {
+                           build:(NSString *)build
+                           error:(NSString **)errorOut {
+    if (errorOut) *errorOut = nil;
     NSString *board = SysctlString("hw.target");
     if (!board.length) {
         [self emit:@"KASLR KERNELCACHE download unavailable: hw.target is hidden"];
+        if (errorOut) *errorOut = @"hw.target is hidden";
         return NO;
     }
     NSString *os = [machine.lowercaseString hasPrefix:@"ipad"] ?
@@ -1123,21 +1126,34 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     [self emit:[NSString stringWithFormat:
         @"KASLR KERNELCACHE downloading exact %@/%@ image (board=%@)",
         machine, imageBuild, board]];
-    [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
-    BOOL downloaded = grab_kernelcache_for(os, imageBuild, machine, board,
-                                           url.path);
-    NSNumber *size = nil;
-    [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
-    if (!downloaded || size.unsignedLongLongValue < (1ULL << 20)) {
+    NSMutableArray<NSString *> *failures = [NSMutableArray array];
+    for (NSUInteger attempt = 1; attempt <= 3; ++attempt) {
         [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
-        [self emit:@"KASLR KERNELCACHE download failed"];
-        return NO;
+        BOOL downloaded = grab_kernelcache_for(os, imageBuild, machine, board,
+                                               url.path);
+        NSString *reason = grab_kernelcache_last_error();
+        NSNumber *size = nil;
+        [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
+        if (downloaded && size.unsignedLongLongValue >= (1ULL << 20)) {
+            [url setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+            [self emit:[NSString stringWithFormat:
+                @"KASLR KERNELCACHE downloaded %llu bytes path=%@",
+                size.unsignedLongLongValue, url.path]];
+            return YES;
+        }
+        NSString *failure = reason.length ? reason :
+            [NSString stringWithFormat:@"image missing or smaller than 1 MB (%llu bytes)",
+             size.unsignedLongLongValue];
+        [failures addObject:failure];
+        [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+        [self emit:[NSString stringWithFormat:
+            @"KASLR KERNELCACHE attempt %lu/3 failed: %@",
+            (unsigned long)attempt, failure]];
+        if (attempt < 3) [NSThread sleepForTimeInterval:(NSTimeInterval)attempt];
     }
-    [url setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
-    [self emit:[NSString stringWithFormat:
-        @"KASLR KERNELCACHE downloaded %llu bytes path=%@",
-        size.unsignedLongLongValue, url.path]];
-    return YES;
+    [self emit:@"KASLR KERNELCACHE download failed"];
+    if (errorOut) *errorOut = failures.lastObject ?: @"download failed";
+    return NO;
 }
 
 - (NSURL *)relayArtifactURL:(NSString *)name {
@@ -1477,12 +1493,18 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         for (NSUInteger attempt = 0; attempt < 2; ++attempt) {
             if (!bundled) {
                 if (![NSFileManager.defaultManager
-                        fileExistsAtPath:cacheURL.path] &&
-                    ![self downloadKernelcacheToURL:cacheURL
-                                            machine:machine build:build]) {
-                    return [self fail:
-                        @"could not download the exact-build kernelcache"
-                                     code:12 error:error];
+                        fileExistsAtPath:cacheURL.path]) {
+                    NSString *downloadError = nil;
+                    if (![self downloadKernelcacheToURL:cacheURL
+                                                machine:machine build:build
+                                                  error:&downloadError]) {
+                        NSString *message = downloadError.length
+                            ? [NSString stringWithFormat:
+                                @"could not download the exact-build kernelcache: %@",
+                                downloadError]
+                            : @"could not download the exact-build kernelcache";
+                        return [self fail:message code:12 error:error];
+                    }
                 }
                 kernelcachePath = cacheURL.path;
                 [self emit:[NSString stringWithFormat:
@@ -4105,6 +4127,25 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         primaryPointerField + ackWindowSize > imageEnd) {
         return [self fail:@"bulk cache address invariant failed"
                          code:84 error:error];
+    }
+
+    // A previous Cyanide process killed mid-session can leave the two
+    // host_statistics64 output pointers aimed at its last read target. The
+    // next prime would write statistics into that stale address (observed as
+    // an SPTM write fault on M1). Put both back on this profile's data buffers
+    // before the first prime; the marker can then be safely recovered without
+    // a reboot.
+    NSError *prePrimeRestoreError = nil;
+    if (![self bootstrapWrite64AtAddress:control + 0x18
+                                   value:originalData
+                                   error:&prePrimeRestoreError] ||
+        ![self bootstrapWrite64AtAddress:ackControl + 0x18
+                                   value:ackOriginalData
+                                   error:&prePrimeRestoreError]) {
+        return [self fail:[NSString stringWithFormat:
+            @"bulk pre-prime output pointer restore failed: %@",
+            prePrimeRestoreError.localizedDescription ?: @"unknown"]
+                     code:84 error:error];
     }
 
     kern_return_t hostReturn = KERN_FAILURE;

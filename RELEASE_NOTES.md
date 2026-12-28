@@ -27,6 +27,8 @@ activity, omit it.
 
 ## Pending
 
+- OTA Updates on iOS 27 now asks before running Terminus when kernel access isn't active, shows the exploit log, and displays progress and an on-screen result instead of failing silently.
+- Enabled OTA Updates, Supervision, Watch Pairing Override, MobileGestalt and Call Recording Sound on iOS 27 using Terminus sandbox-extension tokens and APFS inode owner/mode writes (not yet tested on a device; OTA, Supervision and MobileGestalt need a chain run or the Terminus helper first).
 - Added iPhone 17 Pro on iOS 27.0.1 (untested), using the same setup as the 17 Pro Max. Device profile by hypercleric.
 - Fixed iOS 27 tweaks on iPhone 15 Pro Max, iPhone 18 Pro and iPhone Duo using another iPhone's memory layout, which could crash the phone.
 - iPhone 14 Pro Max on iOS 27 is turned off for now, until its memory layout is known.

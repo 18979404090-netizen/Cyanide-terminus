@@ -12,8 +12,8 @@ body:
         first. A pull request is preferred; this form is for people who would
         rather send the files here.
 
-        Profiles are merged as **unverified** until a device owner runs the
-        Terminus Offset Probe on them.
+        Profiles are merged as **unverified** until a device owner has
+        run them.
 
   - type: input
     id: target
@@ -57,14 +57,14 @@ body:
       label: Has it run on a real device?
       options:
         - "No, derived offline only"
-        - "Yes, kernel read/write came up (probe report attached)"
-        - "Yes, tweaks applied (probe report attached)"
+        - "Yes, kernel read/write came up (log attached)"
+        - "Yes, tweaks applied (log attached)"
     validations:
       required: true
 
   - type: textarea
     id: probe
     attributes:
-      label: Terminus Offset Probe report
-      description: If it ran on a device, paste the report from Settings → Actions → Terminus Offset Probe.
+      label: Log
+      description: If it ran on a device, paste the log from Settings → Share Log.
       render: text

@@ -6,6 +6,7 @@
 #import "ios27_availability.h"
 #import "SettingsViewController.h"
 #import "LaraViewController.h"
+#import "kexploit/offsets.h"
 
 static NSString * const kLive    = @"Live tweaks aren't available on iOS 27 yet.";
 static NSString * const kFiles   = @"Needs file access, which isn't available on iOS 27 yet.";
@@ -73,9 +74,10 @@ NSString *ios27_unavailable_section(NSInteger settingsSection)
         // Its Location Services switch works through SpringBoard and stays on
         // in the Control Center button and the Shortcuts action.
         case SectionLocationSim:     return kProcess;
-        case SectionOTA:
-        case SectionSupervision:
-        case SectionNanoRegistry:    return kFiles;
+        // OTA, Supervision, and Watch Pairing write data-volume plists through
+        // Terminus sandbox tokens (terminus_sbx.m) and APFS chmod/chown.
+        case SectionCallRecordingSound: return ios27_unavailable_tool(@"callrecording");
+        case SectionHideHomeBar:     return ios27_unavailable_tool(@"homebar");
         default:                     return nil;
     }
 }
@@ -90,19 +92,29 @@ NSString *ios27_unavailable_tool(NSString *tool)
             return [NSString stringWithFormat:@"lara.%ld", (long)t];
         };
         blocked = @{
-            @"procmgr":       kProcess,
+            // The Process Viewer reads no kernel memory; Force Quit's does.
+            @"kernelprocmgr": kProcess,
             @"daemons":       kProcess,
-            @"cleaner":       kFiles,
-            @"callrecording": kFiles,
+            // Still needs rootfs page-cache writes (Hide Home Bar) or
+            // verified process-list + container access on MTE (Cleaner).
+            // Call Recording Sound, MobileGestalt, Daemon Manager (non-MTE)
+            // and 3-App Limit use Terminus root tokens / APFS inode writes.
+            @"cleaner":       kAdapt,
             @"homebar":       kFiles,
-            @"mobilegestalt": kFiles,
-            // These list apps or passes from outside Cyanide's sandbox.
-            lara(LaraToolJIT):         kFiles,
-            lara(LaraToolAppLimit):    kFiles,
-            lara(LaraToolDecrypt):     kFiles,
+            // These attach to other processes or rewrite system font pages.
+            lara(LaraToolJIT):         kProcess,
+            lara(LaraToolDecrypt):     kProcess,
             lara(LaraToolFonts):       kFiles,
             lara(LaraToolSpringBoard): kAdapt,
         };
     });
+    // Daemon Manager's plist read/write uses Terminus root tokens and the
+    // verified in-place writer. Its live-PID column stays "status unknown" on
+    // iOS 27 (no unverified procmgr_list walk), so only MTE chips stay gated.
+    if ([tool isEqualToString:@"daemons"] && !gKernelUsesMTE) return nil;
+    // Cache Cleaner on iOS 27 cleans Crash Logs via Terminus root tokens +
+    // APFS dir-mode widening without a process walk; it lists no apps there
+    // (WQ Files cleans app caches). MTE stays gated.
+    if ([tool isEqualToString:@"cleaner"] && !gKernelUsesMTE) return nil;
     return blocked[tool];
 }

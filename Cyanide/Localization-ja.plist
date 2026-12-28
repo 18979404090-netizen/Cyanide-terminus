@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>クラッシュログとアプリのキャッシュ</string>
+		<key>Delete crash logs</key>
+		<string>クラッシュログを削除</string>
+		<key>Inspect processes without kernel access</key>
+		<string>カーネルアクセスなしでプロセスを確認</string>
 		<key>Invalid request.</key>
 		<string>無効なリクエストです。</string>
 		<key>Another Location Services request came first.</key>
 		<string>別の位置情報サービスのリクエストが先に届きました。</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>新しい位置情報サービスのリクエストに置き換えられました。</string>
+		<key>System Cleanup</key>
+		<string>システムクリーンアップ</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>位置情報サービスのリクエストは完了前に置き換えられました。</string>
 		<key>The Location Services retry was superseded before it finished.</key>

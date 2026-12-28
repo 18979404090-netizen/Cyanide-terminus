@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>บันทึกการแครชและแคชของแอป</string>
+		<key>Delete crash logs</key>
+		<string>ลบบันทึกการแครช</string>
+		<key>Inspect processes without kernel access</key>
+		<string>ตรวจสอบโปรเซสโดยไม่ต้องเข้าถึงเคอร์เนล</string>
 		<key>Invalid request.</key>
 		<string>คำขอไม่ถูกต้อง</string>
 		<key>Another Location Services request came first.</key>
 		<string>มีคำขอบริการหาตำแหน่งที่ตั้งอื่นมาถึงก่อน</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>คำขอบริการหาตำแหน่งที่ตั้งที่ใหม่กว่าได้แทนที่คำขอนี้</string>
+		<key>System Cleanup</key>
+		<string>ล้างข้อมูลระบบ</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>คำขอบริการหาตำแหน่งที่ตั้งถูกแทนที่ก่อนเสร็จสิ้น</string>
 		<key>The Location Services retry was superseded before it finished.</key>

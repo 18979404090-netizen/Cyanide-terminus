@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Nhật ký sự cố và bộ nhớ đệm ứng dụng</string>
+		<key>Delete crash logs</key>
+		<string>Xóa nhật ký sự cố</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Xem tiến trình không cần quyền truy cập kernel</string>
 		<key>Invalid request.</key>
 		<string>Yêu cầu không hợp lệ.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Một yêu cầu Dịch vụ định vị khác đã đến trước.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Một yêu cầu Dịch vụ định vị mới hơn đã thay thế yêu cầu này.</string>
+		<key>System Cleanup</key>
+		<string>Dọn dẹp hệ thống</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Yêu cầu Dịch vụ định vị đã bị thay thế trước khi hoàn tất.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

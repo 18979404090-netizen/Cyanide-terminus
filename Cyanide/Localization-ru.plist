@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Журналы сбоев и кэш приложений</string>
+		<key>Delete crash logs</key>
+		<string>Удалить журналы сбоев</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Просмотр процессов без доступа к ядру</string>
 		<key>Invalid request.</key>
 		<string>Недопустимый запрос.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Другой запрос к службам геолокации пришёл раньше.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Этот запрос заменён более новым запросом к службам геолокации.</string>
+		<key>System Cleanup</key>
+		<string>Очистка системы</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Запрос к службам геолокации был заменён до завершения.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

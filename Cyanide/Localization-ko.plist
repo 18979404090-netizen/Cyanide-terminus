@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>충돌 로그 및 앱 캐시</string>
+		<key>Delete crash logs</key>
+		<string>충돌 로그 삭제</string>
+		<key>Inspect processes without kernel access</key>
+		<string>커널 접근 없이 프로세스 확인</string>
 		<key>Invalid request.</key>
 		<string>잘못된 요청입니다.</string>
 		<key>Another Location Services request came first.</key>
 		<string>다른 위치 서비스 요청이 먼저 도착했습니다.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>더 새로운 위치 서비스 요청이 이 요청을 대체했습니다.</string>
+		<key>System Cleanup</key>
+		<string>시스템 정리</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>위치 서비스 요청이 완료되기 전에 대체되었습니다.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

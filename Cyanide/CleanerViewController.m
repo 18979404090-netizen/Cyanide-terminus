@@ -8,7 +8,11 @@
 #import "FBAppContainers.h"
 #import "SettingsViewController.h"
 #import "FileBrowserViewController.h"
+#import "LogTextView.h"
 #import "installer/MainTabBarController.h"
+#import "kexploit/terminus_sbx.h"
+#import "kexploit/vnode.h"
+#import "utils/file_access.h"
 #import <sys/stat.h>
 #import <errno.h>
 #import <unistd.h>
@@ -745,6 +749,18 @@ static CYCleanerItem *cleaner_published_crash_logs(CYCleanerItem *existing,
 
 #pragma mark - Cleaner
 
+// iOS 27: only system files. App caches can't be cleaned safely there (no list
+// of running apps), and WQ Files cleans them without kernel access.
+static BOOL cleaner_system_only(void)
+{
+    return file_access_applies();
+}
+
+static NSString *cleaner_title(void)
+{
+    return cleaner_system_only() ? @"System Cleanup" : @"Cache Cleaner";
+}
+
 typedef NS_ENUM(NSInteger, CYCleanerSection) {
     CYCleanerSectionSummary,
     CYCleanerSectionApps,
@@ -752,6 +768,7 @@ typedef NS_ENUM(NSInteger, CYCleanerSection) {
     CYCleanerSectionSystem,
     CYCleanerSectionLogs,
     CYCleanerSectionSkipped,
+    CYCleanerSectionWQFiles,   // iOS 27: link to the app that cleans app caches
     CYCleanerSectionCount,
 };
 
@@ -772,9 +789,15 @@ static const unsigned long long kCleanerLargeCacheBytes = 50ULL * 1024 * 1024;
 static NSString * const kCleanerIntroAcceptedKey = @"CleanerIntroAcceptedVersion";
 static const NSInteger kCleanerIntroVersion = 3;
 
+// System Cleanup has its own explanation, so accepting the other doesn't count.
+static NSString *cleaner_intro_key(void)
+{
+    return cleaner_system_only() ? @"SystemCleanupIntroAcceptedVersion" : kCleanerIntroAcceptedKey;
+}
+
 static BOOL cleaner_intro_accepted(void)
 {
-    return [NSUserDefaults.standardUserDefaults integerForKey:kCleanerIntroAcceptedKey] >= kCleanerIntroVersion;
+    return [NSUserDefaults.standardUserDefaults integerForKey:cleaner_intro_key()] >= kCleanerIntroVersion;
 }
 
 @interface CleanerViewController () <UISearchResultsUpdating>
@@ -850,7 +873,7 @@ static BOOL cleaner_intro_accepted(void)
 {
     self = [super initWithStyle:UITableViewStyleInsetGrouped];
     if (self) {
-        self.title = @"Cache Cleaner";
+        self.title = cleaner_title();
         // The Clean button lives in the navigation toolbar. On iOS 26 the
         // floating tab bar is drawn over that toolbar and hid the button
         // (issue #26), so the tab bar goes away while this screen is up.
@@ -868,13 +891,15 @@ static BOOL cleaner_intro_accepted(void)
     self.sort = (CYCleanerSort)[NSUserDefaults.standardUserDefaults integerForKey:kCleanerSortKey];
     self.filter = @"";
 
-    self.searchCtrl = [[UISearchController alloc] initWithSearchResultsController:nil];
-    self.searchCtrl.searchResultsUpdater = self;
-    self.searchCtrl.obscuresBackgroundDuringPresentation = NO;
-    self.searchCtrl.searchBar.placeholder = @"Filter apps";
-    self.navigationItem.searchController = self.searchCtrl;
-    self.navigationItem.hidesSearchBarWhenScrolling = YES;
-    self.definesPresentationContext = YES;
+    if (!cleaner_system_only()) {   // no apps to filter there
+        self.searchCtrl = [[UISearchController alloc] initWithSearchResultsController:nil];
+        self.searchCtrl.searchResultsUpdater = self;
+        self.searchCtrl.obscuresBackgroundDuringPresentation = NO;
+        self.searchCtrl.searchBar.placeholder = @"Filter apps";
+        self.navigationItem.searchController = self.searchCtrl;
+        self.navigationItem.hidesSearchBarWhenScrolling = YES;
+        self.definesPresentationContext = YES;
+    }
 
     UIRefreshControl *refresh = [[UIRefreshControl alloc] init];
     [refresh addTarget:self action:@selector(refreshPulled:) forControlEvents:UIControlEventValueChanged];
@@ -918,9 +943,13 @@ static BOOL cleaner_intro_accepted(void)
 - (void)showIntroIfNeeded
 {
     if (cleaner_intro_accepted() || self.presentedViewController) return;
+    NSString *systemMessage = @"System Cleanup deletes crash logs saved by iOS. Apps, documents and settings are not touched.\n\n"
+                              @"Deleted logs can't be recovered. If you want to report a crash or a restart, save its log first.\n\n"
+                              @"Cyanide needs kernel access to delete them and asks before it starts.";
     UIAlertController *ac = [UIAlertController
         alertControllerWithTitle:@"Before You Clean"
-                         message:@"Cache Cleaner removes the contents of each app's Library/Caches and tmp folders, plus optional CrashReporter logs. "
+                         message:cleaner_system_only() ? systemMessage :
+                                 @"Cache Cleaner removes the contents of each app's Library/Caches and tmp folders, plus optional CrashReporter logs. "
                                  @"Documents, settings, logins and other app data are not touched. Active apps are checked again before each folder. "
                                  @"Detection is best-effort; close apps before cleaning.\n\n"
                                  @"What can happen:\n"
@@ -937,7 +966,7 @@ static BOOL cleaner_intro_accepted(void)
         [weakSelf.navigationController popViewControllerAnimated:YES];
     }]];
     [ac addAction:[UIAlertAction actionWithTitle:@"Got It" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
-        [NSUserDefaults.standardUserDefaults setInteger:kCleanerIntroVersion forKey:kCleanerIntroAcceptedKey];
+        [NSUserDefaults.standardUserDefaults setInteger:kCleanerIntroVersion forKey:cleaner_intro_key()];
         [weakSelf updateControls];
         if (!weakSelf.accessReady && !weakSelf.loading) [weakSelf ensureAccessAllowingFullExploit:NO];
     }]];
@@ -1112,6 +1141,7 @@ static BOOL cleaner_intro_accepted(void)
 {
     if (self.loading || self.cleaning) return NO;
     if (item.selected) return YES;   // a selection can always be undone
+    if (item.isCrashLogs && file_access_applies()) return YES;
     if (item.totalBytes == 0) return NO;
     if (item.isCrashLogs) return YES;
     return !item.active && self.processListAvailable;
@@ -1205,7 +1235,7 @@ static BOOL cleaner_intro_accepted(void)
     UIAction *folders = [UIAction actionWithTitle:@"Review Folders" image:[UIImage systemImageNamed:@"folder"]
                                        identifier:nil handler:^(UIAction *x) { [weakSelf showSelectedFolders:nil]; }];
     if (busy || count == 0) folders.attributes = UIMenuElementAttributesDisabled;
-    UIMenu *menu = [UIMenu menuWithChildren:@[
+    UIMenu *menu = cleaner_system_only() ? [UIMenu menuWithChildren:@[ folders ]] : [UIMenu menuWithChildren:@[
         [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[ selectAll, selectLarge, folders ]],
         [UIMenu menuWithTitle:@"Sort By" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
             sortAction(@"Size", CYCleanerSortSize), sortAction(@"Name", CYCleanerSortName),
@@ -1264,7 +1294,7 @@ static BOOL cleaner_intro_accepted(void)
         [self.tableView reloadData];
         [self updateControls];
         if (needsFullRun) {
-            settings_tool_needs_exploit(self, self.tableView, @"Cache Cleaner", ^{
+            settings_tool_needs_exploit(self, self.tableView, cleaner_title(), ^{
                 [weakSelf ensureAccessAllowingFullExploit:NO];
             });
         }
@@ -1294,7 +1324,7 @@ static BOOL cleaner_intro_accepted(void)
     self.scanStale = NO;
     NSUInteger scanGeneration = ++self.scanGeneration;
     self.loading = YES;
-    self.phase = CYCleanerPhaseFinding;
+    self.phase = cleaner_system_only() ? CYCleanerPhaseLogs : CYCleanerPhaseFinding;
     self.foundDone = 0;
     self.foundTotal = 0;
     self.scanDone = 0;
@@ -1337,11 +1367,14 @@ static BOOL cleaner_intro_accepted(void)
             // Same set as fb_app_data_containers(), looked up one by one so the
             // card can count up (reading metadata and icons takes a while).
             NSString *dataParent = [kCleanerAppDataPrefix substringToIndex:kCleanerAppDataPrefix.length - 1];
-            NSArray<NSString *> *uuids = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dataParent error:nil];
+            // iOS 27: no app is looked at, so everything up to Crash Logs is empty.
+            BOOL systemOnly = cleaner_system_only();
+            NSArray<NSString *> *uuids = systemOnly ? @[]
+                : [NSFileManager.defaultManager contentsOfDirectoryAtPath:dataParent error:nil];
             NSMutableArray<FBAppContainer *> *containers = [NSMutableArray array];
             NSUInteger looked = 0;
             BOOL scanAborted = NO;
-            setPhase(CYCleanerPhaseFinding, 0, uuids.count);
+            if (!systemOnly) setPhase(CYCleanerPhaseFinding, 0, uuids.count);
             for (NSString *uuid in uuids) {
                 if (__atomic_load_n(&scanCancelled, __ATOMIC_RELAXED)) { scanAborted = YES; break; }
                 NSString *containerPath = [dataParent stringByAppendingPathComponent:uuid];
@@ -1355,21 +1388,22 @@ static BOOL cleaner_intro_accepted(void)
                 if (looked % 4 == 0 || looked == uuids.count) setPhase(CYCleanerPhaseFinding, looked, uuids.count);
             }
             NSUInteger total = containers.count;
-            setPhase(CYCleanerPhaseProcesses, 0, 0);
+            if (!systemOnly) setPhase(CYCleanerPhaseProcesses, 0, 0);
             NSSet<NSString *> *active = nil;
             BOOL processListAvailable = NO;
             // Do not enter the process-list reader after cancellation. This
             // pass is already stale and the kernel round trip only delays its
             // completion while the screen is hidden/backgrounded.
             if (!__atomic_load_n(&scanCancelled, __ATOMIC_RELAXED)) {
-                active = settings_active_process_names();
+                // iOS 27: never run procmgr_list/init_xpf just to clean logs.
+                if (!systemOnly) active = settings_active_process_names();
                 processListAvailable = (active != nil);
             } else {
                 scanAborted = YES;
             }
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) self = weakSelf;
-                if (!self || self.scanGeneration != scanGeneration || !self.loading) return;
+                if (!self || self.scanGeneration != scanGeneration || !self.loading || systemOnly) return;
                 self.scanTotal = total;
                 self.phase = CYCleanerPhaseScanning;
                 [self reloadSummary];
@@ -1511,7 +1545,7 @@ static BOOL cleaner_intro_accepted(void)
                     }
                     if (!complete) logsComplete = NO;
                 }
-                if (logBytes > 0) {
+                if (logBytes > 0 || file_access_applies()) {
                     crashLogs = [[CYCleanerItem alloc] init];
                     crashLogs.name = @"Crash Logs";
                     crashLogs.cacheBytes = logBytes;
@@ -1520,6 +1554,7 @@ static BOOL cleaner_intro_accepted(void)
                     crashLogs.logRootBytes = logRootBytes;
                     crashLogs.incomplete = !logsComplete;
                     crashLogs.selected = NO;
+                    if (!logRoots.count) crashLogs.logRoots = [cleaner_crash_log_roots() mutableCopy];
                 }
             }
 
@@ -1680,16 +1715,108 @@ static BOOL cleaner_intro_accepted(void)
     }
     if (logsSelected) [message appendString:@" CrashReporter logs."];
     [message appendString:@" Apps may need to redownload content."];
-    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:@"Clean Caches?"
+    if (cleaner_system_only())
+        [message setString:@"All crash logs Cyanide can reach are deleted and can't be recovered. "
+                           @"If you want to report a crash or a restart, save its log first. "
+                           @"Apps, documents and settings are not touched."];
+    UIAlertController *confirm = [UIAlertController alertControllerWithTitle:cleaner_system_only() ? @"Delete Crash Logs?" : @"Clean Caches?"
                                                                      message:message
                                                               preferredStyle:UIAlertControllerStyleAlert];
     [confirm addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self;
     [confirm addAction:[UIAlertAction actionWithTitle:@"Clean" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
         (void)action;
-        [weakSelf performClean];
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (file_access_applies() && strongSelf.crashLogs.selected) {
+            settings_ensure_explicit_krw_async(strongSelf, @"Crash Log Cleaner", ^(BOOL ready) {
+                if (ready) [weakSelf performClean];
+            });
+        } else {
+            [strongSelf performClean];
+        }
     }]];
     [self presentViewController:confirm animated:YES completion:nil];
+}
+
+// On iOS 27 Terminus root tokens lift the sandbox MAC on all three fixed
+// CrashReporter roots (including /private/var/logs and the osanalytics
+// SystemGroup, which hotd0g/worse_query cannot open on 27.2.1). Unix DAC on
+// root-owned folders is handled by widening directory mode bits with the
+// Terminus APFS helper during the clean and restoring every surviving
+// directory (verified by inode + device) immediately afterwards. Symlinks
+// are never followed and never widened.
+static void cleaner_widen_crash_dirs_rec(NSString *dirPath, NSUInteger depth,
+                                         NSMutableArray<NSMutableDictionary *> *saved)
+{
+    const char *p = dirPath.fileSystemRepresentation;
+    struct stat st = {0};
+    if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) return;
+
+    mode_t origPerm = st.st_mode & 07777;
+    mode_t targetPerm = (origPerm | 0777) & ~S_ISVTX;
+    if (targetPerm != origPerm) {
+        [saved addObject:[@{
+            @"path": dirPath, @"mode": @((unsigned int)st.st_mode),
+            @"ino": @(st.st_ino), @"dev": @(st.st_dev),
+        } mutableCopy]];
+        if (vnode_apfs_chmod(p, targetPerm) != 0) {
+            log_user("[CLEANER] crash dir mode widen failed for %s (continuing)\n", p);
+        }
+    }
+    if (depth >= 8) return;
+
+    DIR *dir = opendir(p);
+    if (!dir) return;
+    NSString *parentPath = [dirPath stringByStandardizingPath];
+    struct dirent *ent = NULL;
+    while ((ent = readdir(dir)) != NULL) {
+        if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
+        NSString *child = [parentPath stringByAppendingPathComponent:@(ent->d_name)];
+        struct stat cst = {0};
+        if (lstat(child.fileSystemRepresentation, &cst) == 0 && S_ISDIR(cst.st_mode))
+            cleaner_widen_crash_dirs_rec(child, depth + 1, saved);
+    }
+    closedir(dir);
+}
+
+static void cleaner_restore_crash_dirs(NSArray<NSDictionary *> *saved)
+{
+    for (NSDictionary *rec in saved.reverseObjectEnumerator) {
+        NSString *path = rec[@"path"];
+        struct stat st = {0};
+        if (lstat(path.fileSystemRepresentation, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+        if (st.st_ino != [rec[@"ino"] unsignedLongValue] || st.st_dev != [rec[@"dev"] intValue]) continue;
+        mode_t origMode = (mode_t)[rec[@"mode"] unsignedIntValue];
+        if ((st.st_mode & 07777) != (origMode & 07777)) (void)vnode_apfs_chmod(path.fileSystemRepresentation, origMode);
+    }
+}
+
+static unsigned long long cleaner_clear_crash_logs_terminus(NSUInteger *removed, NSUInteger *failed,
+                                                            CYCleanerTraversal *walk, int *cancelled,
+                                                            BOOL *tokenFailed)
+{
+    *tokenFailed = NO;
+    NSString *sbxErr = nil;
+    if (!terminus_sbx_escape(&sbxErr)) {
+        log_user("[CLEANER] Terminus root tokens for Crash Logs unavailable: %s\n",
+                 (sbxErr ?: @"unknown").UTF8String);
+        *tokenFailed = YES;
+        return 0;
+    }
+
+    unsigned long long freed = 0;
+    for (NSString *root in cleaner_crash_log_roots()) {
+        if (walk && cleaner_traversal_should_stop(walk, 0)) break;
+        struct stat st = {0};
+        if (lstat(root.fileSystemRepresentation, &st) != 0 || !cleaner_is_crash_log_root(root)) continue;
+
+        NSMutableArray<NSMutableDictionary *> *saved = [NSMutableArray array];
+        cleaner_widen_crash_dirs_rec(root, 0, saved);
+        freed += cleaner_clear_directory(root, removed, failed, walk);
+        cleaner_restore_crash_dirs(saved);
+    }
+    return freed;
 }
 
 - (void)performClean
@@ -1725,6 +1852,7 @@ static BOOL cleaner_intro_accepted(void)
         @autoreleasepool {
             CYCleanerTraversal traversal = cleaner_traversal(kCleanerMaxCleanSeconds, &cancelled);
             BOOL processUnavailable = NO;
+            BOOL logsTokenMissing = NO;
             NSUInteger cleanedApps = 0, skippedActive = 0, skippedChanged = 0, failedItems = 0, done = 0;
             BOOL cleanedLogs = NO;
             unsigned long long freed = 0;
@@ -1794,9 +1922,16 @@ static BOOL cleaner_intro_accepted(void)
                 unsigned long long appFreed = 0;
                 if (!processUnavailable && !skipApp) {
                     if (isLogs) {
-                        for (NSString *root in item.logRoots) {
-                            if (cleaner_traversal_should_stop(&traversal, 0)) break;
-                            appFreed += cleaner_clear_directory(root, &removed, &failed, &traversal);
+                        if (file_access_applies()) {
+                            BOOL tokenFailed = NO;
+                            appFreed += cleaner_clear_crash_logs_terminus(&removed, &failed, &traversal, &cancelled, &tokenFailed);
+                            if (tokenFailed) logsTokenMissing = YES;
+                            item.logRoots = cleaner_crash_log_roots();
+                        } else {
+                            for (NSString *root in item.logRoots) {
+                                if (cleaner_traversal_should_stop(&traversal, 0)) break;
+                                appFreed += cleaner_clear_directory(root, &removed, &failed, &traversal);
+                            }
                         }
                     } else if (item.customRelative) {
                         appFreed += cleaner_custom_clean_at(trustedContainerFD, item.customRelative, item.customIsFile,
@@ -1873,6 +2008,7 @@ static BOOL cleaner_intro_accepted(void)
             }
 
             BOOL interrupted = cleaner_traversal_should_stop(&traversal, 0);
+            BOOL logsNeedTerminusRun = logsTokenMissing;
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) self = weakSelf;
                 if (bgTask != UIBackgroundTaskInvalid) {
@@ -1905,7 +2041,7 @@ static BOOL cleaner_intro_accepted(void)
                 if (processUnavailable)
                     [result appendString:@" Stopped: active-app detection was unavailable; remaining roots were not cleaned."];
                 // Users read a refill minutes later as "it didn't work".
-                if (freed > 0)
+                if (freed > 0 && !cleaner_system_only())
                     [result appendString:@" Apps rebuild their caches as you use them, so some of this space will be used again."];
                 self.resultText = result;
                 NSMutableDictionary<NSString *, CYCleanerItem *> *results = [NSMutableDictionary dictionary];
@@ -1929,6 +2065,13 @@ static BOOL cleaner_intro_accepted(void)
                 [self.tableView reloadData];
                 [self updateControls];
                 UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, self.resultText);
+                if (logsNeedTerminusRun && !settings_tool_exploit_was_offered(self)) {
+                    settings_ensure_explicit_krw_async(self, @"Crash Log Cleaner", ^(BOOL ready) {
+                        if (!ready) return;
+                        self.crashLogs.selected = YES;
+                        [self performClean];
+                    });
+                }
             });
         }
     });
@@ -1944,6 +2087,7 @@ static BOOL cleaner_intro_accepted(void)
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section
 {
     if (section == CYCleanerSectionSummary) return 1;
+    if (section == CYCleanerSectionWQFiles) return cleaner_system_only() ? 1 : 0;
     NSInteger count = (NSInteger)[self itemsInSection:section].count;
     if (section == CYCleanerSectionSkipped && !self.skippedExpanded) return 0;
     return count;
@@ -1951,6 +2095,8 @@ static BOOL cleaner_intro_accepted(void)
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
+    if (section == CYCleanerSectionWQFiles) return cleaner_system_only() ? @"App Caches" : nil;
+    if (section == CYCleanerSectionLogs && cleaner_system_only() && [self itemsInSection:section].count) return @"System Files";
     NSUInteger count = section == CYCleanerSectionSummary ? 0 : [self itemsInSection:section].count;
     if (!count) return nil;
     switch ((CYCleanerSection)section) {
@@ -1995,6 +2141,15 @@ static BOOL cleaner_intro_accepted(void)
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
+    if (cleaner_system_only()) {
+        if (section == CYCleanerSectionLogs && [self itemsInSection:section].count)
+            return @"Some folders can only be read with kernel access, so there may be more than shown. "
+                   @"Keep the logs if you want to report a crash or a restart.";
+        if (section == CYCleanerSectionWQFiles)
+            return @"To clean app caches on iOS 27, use WQ Files. It's a separate app from the same developer "
+                   @"and doesn't need kernel access.";
+        return nil;
+    }
     // Right under the card, where it's seen: how the list works.
     if (section == CYCleanerSectionSummary)
         return !self.loading && self.items.count
@@ -2020,7 +2175,8 @@ static BOOL cleaner_intro_accepted(void)
                 cell.captionLabel.text = @"Getting File Access";
                 cell.totalLabel.text = @"Preparing…";
                 cell.bar.progress = 0;
-                cell.statusLabel.text = @"Cyanide opens SpringBoard to reach other apps' folders. This takes a few "
+                cell.statusLabel.text = cleaner_system_only() ? @"Opening the crash log folders." :
+                                        @"Cyanide opens SpringBoard to reach other apps' folders. This takes a few "
                                         @"seconds the first time after Cyanide starts.";
                 break;
             case CYCleanerPhaseFinding:
@@ -2056,7 +2212,7 @@ static BOOL cleaner_intro_accepted(void)
     [cell.spinner stopAnimating];
     cell.bar.progressTintColor = UIColor.systemBlueColor;
     if (!self.accessReady) {
-        cell.captionLabel.text = @"Cache Cleaner";
+        cell.captionLabel.text = cleaner_title();
         cell.totalLabel.text = @"—";
         cell.bar.progress = 0;
         cell.statusLabel.text = self.accessMessage ?: (cleaner_intro_accepted() ? @"Filesystem access is not available."
@@ -2071,7 +2227,7 @@ static BOOL cleaner_intro_accepted(void)
     [lines addObject:[NSString stringWithFormat:@"%@ selected in %lu item%@", cleaner_bytes(selected),
                       (unsigned long)[self selectedCount], [self selectedCount] == 1 ? @"" : @"s"]];
     [lines addObject:@"Logical file sizes, not guaranteed recovered storage."];
-    if (!self.processListAvailable)
+    if (!self.processListAvailable && !cleaner_system_only())
         [lines addObject:@"Kernel access is unavailable, so apps in use can't be detected and nothing can be cleaned."];
     cell.statusLabel.text = [lines componentsJoinedByString:@"\n"];
 }
@@ -2083,6 +2239,15 @@ static BOOL cleaner_intro_accepted(void)
         if (!cell) cell = [[CYCleanerSummaryCell alloc] initWithStyle:UITableViewCellStyleDefault
                                                       reuseIdentifier:@"cleaner-summary"];
         [self configureSummary:cell];
+        return cell;
+    }
+    if (indexPath.section == CYCleanerSectionWQFiles) {
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"cleaner-wqfiles"];
+        if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"cleaner-wqfiles"];
+        cell.textLabel.text = @"Get WQ Files on GitHub";
+        cell.textLabel.textColor = UIColor.systemBlueColor;
+        cell.imageView.image = [UIImage systemImageNamed:@"arrow.up.right.square"];
+        cell.accessibilityTraits = UIAccessibilityTraitLink;
         return cell;
     }
     CYCleanerItem *item = [self itemsInSection:indexPath.section][(NSUInteger)indexPath.row];
@@ -2128,12 +2293,17 @@ static BOOL cleaner_intro_accepted(void)
         return !self.accessReady && !self.loading && !cleaner_intro_accepted() ? YES
              : !self.accessReady && !self.loading && self.accessMessage != nil &&
                ![self.accessMessage isEqualToString:kSettingsNoKernelAccessHint];
+    if (indexPath.section == CYCleanerSectionWQFiles) return YES;
     return [self itemSelectable:[self itemsInSection:indexPath.section][(NSUInteger)indexPath.row]];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == CYCleanerSectionWQFiles) {
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:kWQFilesURL] options:@{} completionHandler:nil];
+        return;
+    }
     if (indexPath.section == CYCleanerSectionSummary) {
         if (!cleaner_intro_accepted()) { [self showIntroIfNeeded]; return; }
         if (!self.accessReady && !self.loading) {
@@ -2153,7 +2323,7 @@ static BOOL cleaner_intro_accepted(void)
 - (UIContextMenuConfiguration *)tableView:(UITableView *)tableView
     contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point
 {
-    if (indexPath.section == CYCleanerSectionSummary) return nil;
+    if (indexPath.section == CYCleanerSectionSummary || indexPath.section == CYCleanerSectionWQFiles) return nil;
     // No folder browsing mid-clean: the pushed File Browser would show a
     // tree that is actively being deleted underneath it.
     if (self.cleaning) return nil;

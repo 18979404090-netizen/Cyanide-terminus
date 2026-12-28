@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Dzienniki awarii i pamięć podręczna aplikacji</string>
+		<key>Delete crash logs</key>
+		<string>Usuń dzienniki awarii</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Sprawdzaj procesy bez dostępu do jądra</string>
 		<key>Invalid request.</key>
 		<string>Nieprawidłowe żądanie.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Inne żądanie dotyczące usług lokalizacji dotarło wcześniej.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Nowsze żądanie dotyczące usług lokalizacji zastąpiło to żądanie.</string>
+		<key>System Cleanup</key>
+		<string>Czyszczenie systemu</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Żądanie dotyczące usług lokalizacji zostało zastąpione przed zakończeniem.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

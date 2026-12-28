@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>سجلات الأعطال وذاكرة التطبيقات المؤقتة</string>
+		<key>Delete crash logs</key>
+		<string>حذف سجلات الأعطال</string>
+		<key>Inspect processes without kernel access</key>
+		<string>فحص العمليات دون الوصول إلى النواة</string>
 		<key>Invalid request.</key>
 		<string>طلب غير صالح.</string>
 		<key>Another Location Services request came first.</key>
 		<string>وصل طلب آخر لخدمات الموقع أولاً.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>استُبدل هذا الطلب بطلب أحدث لخدمات الموقع.</string>
+		<key>System Cleanup</key>
+		<string>تنظيف النظام</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>استُبدل طلب خدمات الموقع قبل أن يكتمل.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

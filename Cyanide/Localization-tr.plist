@@ -85,12 +85,20 @@
 	</array>
 	<key>strings</key>
 	<dict>
+		<key>Crash logs and app caches</key>
+		<string>Çökme günlükleri ve uygulama önbellekleri</string>
+		<key>Delete crash logs</key>
+		<string>Çökme günlüklerini sil</string>
+		<key>Inspect processes without kernel access</key>
+		<string>Süreçleri çekirdek erişimi olmadan inceleyin</string>
 		<key>Invalid request.</key>
 		<string>Geçersiz istek.</string>
 		<key>Another Location Services request came first.</key>
 		<string>Başka bir Konum Servisleri isteği önce geldi.</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>Daha yeni bir Konum Servisleri isteği bunun yerini aldı.</string>
+		<key>System Cleanup</key>
+		<string>Sistem Temizliği</string>
 		<key>The Location Services request was superseded before it finished.</key>
 		<string>Konum Servisleri isteği bitmeden önce başka bir istekle değiştirildi.</string>
 		<key>The Location Services retry was superseded before it finished.</key>

@@ -148,8 +148,8 @@ RemoteCall, and process-viewer offsets are not ported.
 Ported from Revealer-team/Terminus pull requests. Each was runtime-validated
 by its PR author on the physical device (except where noted); none has been
 run with Cyanide. Offsets were trusted from the PR, not re-derived from the
-kernelcache here. Treat every row as a candidate until a tester posts a clean
-Terminus Offset Probe.
+kernelcache here. Treat every row as a candidate until a tester posts a log
+of a clean run.
 
 | Device | iOS | Build | RemoteCall | Source | Upstream evidence |
 | --- | --- | --- | --- | --- | --- |

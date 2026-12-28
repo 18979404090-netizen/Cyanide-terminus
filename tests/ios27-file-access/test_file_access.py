@@ -18,11 +18,12 @@ for sig in ("NSArray<NSDictionary *> *settings_root_list_directory(", "NSData *s
     code = body(settings, sig)
     assert code.index("file_access_applies()") < code.index("pm_with_launchd_session(")
 assert "file_access_applies" not in body(settings, "static BOOL pm_with_launchd_session(")
-# Tools that still need more than /private/var/mobile stay off.
+# Tools that still need more than Terminus root tokens / MTE-unverified helpers stay off.
 gates = (ROOT / "ios27_availability.m").read_text()
-for tool in ("cleaner", "mobilegestalt", "callrecording", "homebar", "procmgr", "daemons"):
+for tool in ("cleaner", "homebar", "kernelprocmgr", "daemons"):
     assert f'@"{tool}":' in gates, tool
-for tool in ("filebrowser", "tendies", "sysinfo", "reboot"):
+# Data-volume file tools using Terminus root tokens (terminus_sbx.m) are on.
+for tool in ("callrecording", "mobilegestalt", "filebrowser", "tendies", "sysinfo", "reboot"):
     assert f'@"{tool}":' not in gates, tool
 # App Switcher Grid is on, and doesn't hold the SpringBoard session open.
 assert "kSettingsAppSwitcherGridEnabled" not in gates
@@ -34,6 +35,11 @@ assert "return file_access_applies() ? SISectionApps : SISectionCount;" in (ROOT
 # The Home tab has its own File Browser button; it follows the same list.
 home = (ROOT / "installer/HomeViewController.m").read_text()
 assert 'available:!ios27_unavailable_tool(@"filebrowser")' in home
+# So does System Info, which asks before a run instead of starting one.
+assert 'available:!ios27_unavailable_tool(@"sysinfo")' in home
+sysinfo = (ROOT / "SystemInfoViewController.m").read_text()
+assert "settings_ensure_explicit_krw_async(self," in body(sysinfo, "- (void)needsExploit")
+assert "AllowingFullExploit:YES" not in sysinfo
 # Neither passcode writes nor Tendies reach the kernel there.
 passcode = (ROOT / "tweaks/passcode_theme.m").read_text()
 assert len(re.findall(r"vnode_apfs_ch(?:mod|own)\(", passcode)) == 2
