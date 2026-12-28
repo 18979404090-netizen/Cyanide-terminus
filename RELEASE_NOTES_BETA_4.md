@@ -1,8 +1,8 @@
 # Cyanide Terminus — Beta 4
 
-> ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Tweaks last until the next respring or reboot. Back up anything important first.
+> ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Most tweaks last until the next respring or reboot, but tools that change files, such as Block Updates, stay on until you undo them. Back up anything important first.
 
-Beta 4 fixes a cause of resprings, adds iOS 27.0, and should get the iPhone 16 models working on 27.2 and 27.2.1. It also brings back Process Viewer and several file tools.
+Beta 4 fixes a cause of resprings, adds iOS 27.0, and should get the iPhone 16 models working on 27.2 and 27.2.1. It also brings back Process Viewer and several file tools, and can block iOS updates again.
 
 The app shows this beta as version 2.0.3. Beta 3 was 2.0.2.
 
@@ -15,11 +15,12 @@ The app shows this beta as version 2.0.3. Beta 3 was 2.0.2.
 - **Resprings during a run:** a run could keep the Home Screen busy for so long that iOS restarted it. Cyanide now pauses regularly so the Home Screen can respond. A test run on an iPhone 17 Pro Max with 27.0.1 finished without a respring.
 - **Cyanide using too much power after a run:** a helper thread could keep running until iOS closed Cyanide. It now stops when it's no longer needed.
 - **iPhone 16, 16 Plus, 16 Pro and 16 Pro Max on 27.2 and 27.2.1:** runs stopped with "zero64 did not reach the pinned post-store failure" ([#32](https://github.com/kolbicz/Cyanide-terminus/issues/32), [#81](https://github.com/kolbicz/Cyanide-terminus/issues/81), [#92](https://github.com/kolbicz/Cyanide-terminus/issues/92)). Cyanide now checks that the write really worked, then continues. This hasn't been tested on an iPhone 16 yet.
-- **Restart needed after force-closing Cyanide:** if Cyanide was closed during a session, it refused to run again until you restarted. It can now clean up the old session and continue. This hasn't been tested on a phone yet.
+- **Restart needed after force-closing Cyanide:** if Cyanide was closed during a session, it refused to run again until you restarted. It can now clean up the old session and continue, which worked in a test on a phone. If a restart is still needed, Cyanide tells you.
 - **Kernel download failures:** Cyanide now tries up to three times. If it still fails, the log shows the reason.
 - **Uneven icon sizes:** with a custom icon size, neighbouring Home Screen icons could differ by a pixel. They're now all the same size.
+- **Phone freezing after setting Lock Screen Duration:** Cyanide kept its connection to the Home Screen open for too long. It now closes it straight away. Reading the current value is also much faster, and slow steps show their progress.
+- **Update check:** Cyanide looked in the old project and never found a beta. This also means Betas 1 to 3 can't tell you about Beta 4.
 - **Main screen on small iPhones:** long texts, for example in German, ran past the edge of their cards. They now wrap, and the tool descriptions that were still in English are translated.
-- **Background helper:** Cyanide no longer tries to install it on iOS 27, where it never worked. Runs continue without it.
 
 ## New: iOS 27.0
 
@@ -27,8 +28,9 @@ The first iOS 27.0 release is now enabled. It uses the same setup as 27.0.1, bec
 
 ## Available again on iOS 27
 
-- **Process Viewer** shows running processes with live details, and can refresh by itself. It doesn't need a run or kernel access. Force Quit isn't available on iOS 27 yet.
+- **Process Viewer** shows running processes with their CPU use and other live details, and can refresh by itself. It doesn't need a run or kernel access. Force Quit isn't available on iOS 27 yet.
 - **System Info** is available from the Home tab again. Battery details may need kernel access, and Cyanide asks before starting a run. The rest works without one.
+- **OTA Updates** can block iOS updates again, in a new way. See below.
 
 The following tools change system files. **They haven't been confirmed on a phone yet, so use them at your own risk.** If kernel access is needed, Cyanide asks before it starts.
 
@@ -36,15 +38,26 @@ The following tools change system files. **They haven't been confirmed on a phon
 | --- | --- |
 | Supervision, MobileGestalt, Watch Pairing, Call Recording Sound, 3-App Limit | Not confirmed yet |
 | Root Access (read-only) in File Browser | Not confirmed yet |
-| Daemon Manager and System Cleanup | Not confirmed yet. Only on iPhone 16 and earlier |
-
-**Blocking iOS updates:** iOS 27 can force its update services to stay on, and does so on the iPhone 11 Pro with 27.2.1. Turning them off has no effect there, so Cyanide hides the OTA Updates switch wherever it detects this. Daemon Manager also marks other services that iOS won't let you turn off.
+| Daemon Manager and System Cleanup | Not confirmed yet |
 
 These tools can't get the file access they need on every iPhone yet. They should have it on:
 
 - **27.0 and 27.0.1:** iPhone 14 Pro, 14 Pro Max, 15, 15 Pro, 15 Pro Max, 16, 16 Pro, 16 Pro Max, 16e, 17, 17 Pro, 17 Pro Max, Air, 18 Pro and one of the two 18 Pro Max models (`iPhone19,3`)
 - **27.1:** iPhone Duo
 - **27.2.1:** iPhone 11, 11 Pro, SE (2nd generation), 17 Pro, 17 Pro Max, Air and Duo
+
+## Blocking iOS updates
+
+iOS 27 can force its update services to stay on, so turning them off no longer works. Where Cyanide detects this, Settings → Tweaks → OTA Updates now has **Block Updates**, which makes those services look for updates in the wrong place. It worked on an iPhone 11 Pro with 27.2.1: after a restart, Software Update can no longer check for updates. Other iPhones haven't been tested yet.
+
+The method comes from [Stasis](https://github.com/forcequitOS/Stasis) by [forcequitOS](https://github.com/forcequitOS). Thank you!
+
+- **Restart** after blocking updates or allowing them again.
+- **An update message or badge that is already shown can stay.** iOS doesn't let Cyanide remove it.
+- **Other Apple downloads can stop too**, such as fonts or Siri voices.
+- **Allow Updates Again** puts the previous settings back. Use it before you delete Cyanide.
+
+It needs the same file access as the tools above. Daemon Manager also marks other services that iOS won't let you turn off.
 
 ## Changed
 
@@ -93,13 +106,14 @@ On the iPhone 14 with 27.2.1, a tester confirmed kernel access with Terminus its
 | iPhone 11, 11 Pro, 11 Pro Max | 27.2, 27.2.1 |
 | iPhone SE (2nd generation) | 27.2, 27.2.1 |
 
+Tools that only change files can still work on these. Block Updates did on an iPhone 11 Pro with 27.2.1.
+
 **Removed for now:** the iPhone 12 mini, 12, 12 Pro and 12 Pro Max. Beta 3 accepted them, but kernel access fails on real phones ([#88](https://github.com/kolbicz/Cyanide-terminus/issues/88), [#91](https://github.com/kolbicz/Cyanide-terminus/issues/91)).
 
 iPads aren't supported yet.
 
 ## Known problems
 
-- **You may need to restart before another run.** Choose all the tweaks you want and apply them together.
 - **Crashes that Beta 4 may not fix:** Beta 3 testers reported them on the iPhone 15 with 27.0.1 ([#47](https://github.com/kolbicz/Cyanide-terminus/issues/47)), the iPhone 18 Pro Max with 27.2.1 ([#59](https://github.com/kolbicz/Cyanide-terminus/issues/59)), the iPhone 14 Pro with 27.0.1 ([#63](https://github.com/kolbicz/Cyanide-terminus/issues/63)) and the iPhone Air with 27.0.1 ([#21](https://github.com/kolbicz/Cyanide-terminus/issues/21)).
 - **iPhone 18 Pro:** Drag Coefficient and Auto-Close Switcher Cards may not apply ([#12](https://github.com/kolbicz/Cyanide-terminus/issues/12)).
 - **Icons can move after a restart:** if you use a larger Home Screen grid or Dock, iOS may move the extra icons to another page.
@@ -112,7 +126,6 @@ These stay visible but are disabled, and Cyanide shows the reason.
 - **Tools that change protected system files:** Hide Home Bar and Font Overwrite
 - **Tools that need other system processes:** Location Simulator, Powercuff, CarPlay without Siri, JIT Enabler and App Decrypt
 - **Not adapted to iOS 27:** iPad Dock and SpringBoard Tools
-- **On iPhone 17 and later, including Air and Duo:** Daemon Manager and System Cleanup
 
 ## Help us confirm your iPhone
 
@@ -120,7 +133,7 @@ If your iPhone isn't confirmed yet, start with one simple tweak, such as Disable
 
 ## Credits
 
-iOS 27 support is built on [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team. See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for the full list. The new file access is based on the sandbox token method from [FilzaJailed27](https://github.com/34306/FilzaJailed27), originally an idea by CrazyMind90. Process Viewer is based on research from [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by abooodix0. Other file tools use `hotd0g` from [WQ Files](https://github.com/kolbicz/WQFiles). Cyanide's Terminus code is under GPL-3.0 and the rest is under AGPL-3.0. You can read both licenses in the app under Settings → About → Licenses.
+iOS 27 support is built on [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team. See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for the full list. The new file access is based on the sandbox token method from [FilzaJailed27](https://github.com/34306/FilzaJailed27), originally an idea by CrazyMind90. Block Updates uses the settings from [Stasis](https://github.com/forcequitOS/Stasis) by forcequitOS (MIT License, © 2025 Taj • forcequitOS), which is based on OTADisabler by ichitaso. Process Viewer is based on research from [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by abooodix0. Other file tools use `hotd0g` from [WQ Files](https://github.com/kolbicz/WQFiles). Cyanide's Terminus code is under GPL-3.0 and the rest is under AGPL-3.0. You can read both licenses in the app under Settings → About → Licenses.
 
 The contributors from [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2) and [Beta 3](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-3) are credited in their notes.
 
