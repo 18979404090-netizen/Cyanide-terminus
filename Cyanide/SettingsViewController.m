@@ -13733,9 +13733,8 @@ static void pm_teardown_fastkill_session_for_terminate(const char *reason)
 static int pm_launchd_session_ensure_locked(const char *what)
 {
     if (!terminus_backend_launchd_remote_call_supported()) {
-        printf("[PROCMGR] fastkill: %s refused — launchd RemoteCall is disabled "
-               "on this A13 target (arming launchd wedges a launchd thread and "
-               "panics the device); use the Duo SpringBoard path\n", what);
+        printf("[PROCMGR] fastkill: %s refused — launchd RemoteCall is off "
+               "on iOS 27; use the Duo SpringBoard path\n", what);
         return -7;
     }
     // Never warm while a previous session's teardown is still running outside
@@ -13991,8 +13990,7 @@ bool terminus_backend_install_helper_with_handoff(bool handoff)
     if (terminus_backend_helper_waiting_for_self()) return true;
     if (!terminus_backend_target_supported()) return false;
     if (!terminus_backend_launchd_remote_call_supported()) {
-        printf("[TERMINUS] persistent helper disabled on this A13 target — "
-               "the legacy launchd RemoteCall path wedges launchd threads; "
+        printf("[TERMINUS] persistent helper is off on iOS 27; "
                "using the local Duo SpringBoard target session instead\n");
         return false;
     }

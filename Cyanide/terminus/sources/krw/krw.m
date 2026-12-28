@@ -263,6 +263,14 @@ static BOOL ProfileAcceptsCompletedModelLoad(const KRWTargetProfile *profile) {
          strcmp(profile->machine, "iPhone16,1") == 0);
 }
 
+// The one-map zero carrier built for the A18 (HWX subtype 9). On 24B119 and
+// 24B156 its model finishes loading instead of being rejected after the store.
+static BOOL UsesS9NativeZeroCarrier(const KRWTargetProfile *profile) {
+    return profile && profile->hwxCPUSubtype == 9 &&
+        profile->zeroMapCount == 1 && profile->zeroTemplate &&
+        strcmp(profile->zeroTemplate, "zero_s9_template") == 0;
+}
+
 // H12's native zero carrier leaves parser residue in the target. The
 // unsigned-max store that follows hides it under a kernel pointer, but a small
 // value comes out wrong: on iPhone12,3/24B156, 0x2 landed as 0x8707 and 0x304
@@ -823,6 +831,9 @@ static BOOL RelayBytesEqual(NSData *left, NSData *right,
     uint64_t _readContextEnvelope;
     BOOL _bootstrapRestoreOnly;
     BOOL _allowCompletedExactLoad;
+    // A completed load counts as a store only while the S9 carriers are being
+    // proven, and afterwards once they have been.
+    BOOL _acceptsS9CompletedLoad;
     BOOL _readPrimeOnly;
     BOOL _diagnosticReadPoison;
     BOOL _kaslrOnly;
@@ -2158,6 +2169,11 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         return [self fail:@"H18 exact accumulator read-only probe complete"
                          code:97 error:error];
     }
+    if (UsesS9NativeZeroCarrier(_profile) &&
+        ![self proveS9CarriersWithError:error]) {
+        self.ready = NO;
+        return NO;
+    }
     const BOOL isH12 = UsesH12NativeReadCarrier(_profile);
     const BOOL usesComposedExact = UsesComposedExactWrite(_profile);
     const BOOL writeCapable =
@@ -2333,7 +2349,8 @@ static void KSLideLogToContext(void *opaque, const char *message) {
 }
 
 - (BOOL)acceptsCompletedModelLoad:(KRWModelLoadResult *)result {
-    return ProfileAcceptsCompletedModelLoad(_profile) && result &&
+    return (ProfileAcceptsCompletedModelLoad(_profile) ||
+            _acceptsS9CompletedLoad) && result &&
         !result.exceptionRaised && result.loaded &&
         result.programHandle != 0 && !result.loadError;
 }
@@ -2355,9 +2372,69 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     if (expected) return YES;
     if ([self acceptsCompletedModelLoad:result]) return YES;
     return [self fail:[NSString stringWithFormat:
-        @"%@ did not reach the pinned post-store failure: loaded=%d handle=%llu error=%@",
-        op, result.loaded, result.programHandle,
+        @"%@ did not reach the pinned post-store failure: loaded=%d handle=%llu inputs=%u outputs=%u error=%@",
+        op, result.loaded, result.programHandle, result.numInputs,
+        result.numOutputs,
         result.errorChain ?: @"missing-result"] code:22 error:error];
+}
+
+// A completed load doesn't show that its store landed: on iPad13,17 the same
+// result came back with the target unchanged. So before anything relies on the
+// S9 carriers, store a zero and then a known value into the cached
+// HOST_VM_INFO64 reply and read both back with host_statistics64. The kernel
+// overwrites that cache about once a second, so nothing has to be restored.
+- (BOOL)proveS9CarriersWithError:(NSError **)error {
+    static const NSUInteger kProofOffset = 0x30;   // faults, never zero
+    static const uint64_t kProofValue = 0x00000a5a5a5a5a50ULL;
+    static const NSUInteger kProofAttempts = 4;
+    uint64_t relay = 0;
+    if (__builtin_add_overflow(_profile->hostVMInfo64DataBase, self.slide,
+                               &relay) ||
+        kProofOffset + sizeof(uint64_t) > _profile->hostVMInfo64Size) {
+        return [self fail:@"S9 carrier proof address overflow"
+                     code:23 error:error];
+    }
+    const uint64_t target = relay + kProofOffset;
+    _acceptsS9CompletedLoad = YES;
+    uint64_t before = 0, afterZero = 0, afterMax = 0;
+    for (NSUInteger attempt = 1; attempt <= kProofAttempts; ++attempt) {
+        kern_return_t kr = KERN_FAILURE;
+        mach_msg_type_number_t count = 0;
+        // Fills the cache and uses up the rate limit, so the copies below
+        // return the cached bytes until the next refresh.
+        NSData *prime = HostVMInfo64Copy(kHostVMInfo64PrimeCalls, &kr, &count);
+        if (!prime) break;
+        before = Read64(prime, kProofOffset);
+        if (![self zero64AtAddress:target error:error]) {
+            _acceptsS9CompletedLoad = NO;
+            return NO;
+        }
+        NSData *zeroed = HostVMInfo64Copy(1, &kr, &count);
+        afterZero = zeroed ? Read64(zeroed, kProofOffset) : ~0ULL;
+        BOOL landed = NO;
+        if (before != 0 && afterZero == 0) {
+            if (![self write64MaxAtAddress:target value:kProofValue
+                                     error:error]) {
+                _acceptsS9CompletedLoad = NO;
+                return NO;
+            }
+            NSData *written = HostVMInfo64Copy(1, &kr, &count);
+            afterMax = written ? Read64(written, kProofOffset) : ~0ULL;
+            landed = afterMax == kProofValue;
+        }
+        [self emit:[NSString stringWithFormat:
+            @"S9_CARRIER_PROOF attempt=%lu before=%@ zero=%@ max=%@ landed=%d",
+            (unsigned long)attempt, Hex64(before), Hex64(afterZero),
+            Hex64(afterMax), landed]];
+        if (landed) return YES;
+        // A refresh between the store and the copy looks like a miss. Start
+        // the next attempt in a fresh cache window.
+        usleep(1100 * 1000);
+    }
+    _acceptsS9CompletedLoad = NO;
+    return [self fail:[NSString stringWithFormat:
+        @"S9 carriers loaded but their stores were not observed: before=%@ zero=%@ max=%@",
+        Hex64(before), Hex64(afterZero), Hex64(afterMax)] code:23 error:error];
 }
 
 - (BOOL)prepareZeroRedirectScratchWithError:(NSError **)error {
