@@ -12,6 +12,7 @@
 #import <unistd.h>
 #import "../LogTextView.h"
 #import "sb_walk.h"
+#import "preference_switches.h"
 #import <errno.h>
 #import <signal.h>
 #import <stdlib.h>
@@ -1074,10 +1075,12 @@ static bool ds_set_dock_background_hidden(bool hidden)
     }
     ds_log_dock_parents(icons, view);
     // iOS sets the glass again when light/dark changes: make that do nothing.
-    // _applyGlass too: with "Dock Without Glass" it paints that view grey.
-    bool kept = ds_force_method_zero("SBDockView", "_applyGlass") &&
-                ds_force_method_zero("UIView", "sbh_applyDockGlassWithUserInterfaceStyle:") &&
+    bool kept = ds_force_method_zero("UIView", "sbh_applyDockGlassWithUserInterfaceStyle:") &&
                 ds_force_method_zero("UIView", "sbh_applyDockGlassWithGrouping:userInterfaceStyle:");
+#if CYANIDE_LIQUID_GLASS_AVAILABLE
+    // _applyGlass too: with "Dock Without Glass" it paints that view grey.
+    kept = kept && ds_force_method_zero("SBDockView", "_applyGlass");
+#endif
     bool ok = ds_replace_dock_glass_view(dock, view, icons);
     printf("[DST:DOCK] glass view replaced=%d stays removed=%d\n", ok, kept);
     return ok && kept;

@@ -59,7 +59,7 @@ static bool shown(void) { return parent[ICONS] == held && parent[held] == DOCK &
 MAIN = r'''
 int main(void) {
     reset(true);                                                     // iOS 27
-    assert(darksword_tweak_hide_dock_background_in_session() && marks == 1 && hooks == 3);
+    assert(darksword_tweak_hide_dock_background_in_session() && marks == 1 && hooks == 2 + CYANIDE_LIQUID_GLASS_AVAILABLE);
     assert(held == PLAIN && shown() && !glass[PLAIN] && !parent[BG]);   // icons on a plain view, the glass one gone
     hooks = 0;                                                       // the undo restores the methods first
     assert(ds_set_dock_background_hidden(false) && glass[PLAIN] && shown());
@@ -75,8 +75,9 @@ int main(void) {
 with tempfile.TemporaryDirectory() as t:
     t = pathlib.Path(t)
     (t / "m.m").write_text(STUB + code + MAIN)
-    subprocess.run(["xcrun", "clang", "-Wno-everything", "-include", "assert.h", "-framework", "Foundation", t / "m.m", "-o", t / "t"], check=True)
-    subprocess.run([t / "t"], check=True, stdout=subprocess.PIPE)
+    for glass in (0, 1):   # the _applyGlass hook comes back with the Liquid Glass settings
+        subprocess.run(["xcrun", "clang", "-Wno-everything", f"-DCYANIDE_LIQUID_GLASS_AVAILABLE={glass}", "-include", "assert.h", "-framework", "Foundation", t / "m.m", "-o", t / "t"], check=True)
+        subprocess.run([t / "t"], check=True, stdout=subprocess.PIPE)
 undo = M[M.index("bool darksword_tweak_undo_in_session("):]
 assert undo.index("method_setImplementation") < undo.index("ds_set_dock_background_hidden(false)")
 assert "if (!ds_set_dock_background_hidden(false)) return false;" in undo[:undo.index("removeObjectForKey:me")]
