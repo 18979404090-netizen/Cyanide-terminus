@@ -1,0 +1,28 @@
+# Cyanide Terminus — Beta 5
+
+> ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Back up anything important first.
+
+Beta 5 replaces Cyanide's vendored Terminus exploit core with the newer upstream version. It keeps Cyanide's kernelcache download path.
+
+The app shows this beta as version 2.0.4. Beta 4 was 2.0.3.
+
+**Before you update:** restart your iPhone, then install Beta 5 over Beta 4.
+
+**On iOS 17, 18 or 26?** Stay on [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2). Beta 5 only runs on iOS 27.
+
+## Changed
+
+- **New Terminus core:** kernel addresses and ANE models are now derived from the exact kernelcache and the running ANE hardware instead of Cyanide's large static target table. This is the main change from upstream Terminus.
+- **Socket carrier:** the newer core uses its persistent socket path for kernel reads and writes on supported targets. Cyanide's KASLR memory tuning and its kernelcache download retry/error reporting are kept.
+- **Kernelcache download:** Cyanide still downloads the exact-build kernelcache from Apple. The new core uses a new cache format, so the first run after updating downloads it again. The log still shows each failed attempt and the reason.
+- **Kernel read/write tested:** the new core passed the KASLR, carrier and kernel-header read test on an iPhone 11 Pro with iOS 27.2.1.
+
+## Not finished in this beta
+
+- **Upstream RemoteCall not yet ported:** SpringBoard RemoteCall and tweaks still use Cyanide's existing RemoteCall layer. The newer upstream RemoteCall layout and teardown work is not part of this beta yet.
+- **iPhone 11 family and SE (2nd generation):** the SpringBoard session is not supported on A13 in this build. Tools and tweaks that need that session are unavailable there; kernel read/write works. This corrects the device list in earlier beta notes.
+- **Other iPhones:** the new core has not been tested by Cyanide on other models yet. Treat tweak results on them as unconfirmed.
+
+## Also in this beta
+
+Beta 5 includes the Beta 4 changes: the iOS 27.0 enablement, OTA update blocking, the restart-recovery fixes, three-attempt kernelcache download, Process Viewer, System Info, file tools and the localization fixes. See [Beta 4](RELEASE_NOTES_BETA_4.md) for those notes.
