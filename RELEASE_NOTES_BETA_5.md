@@ -2,7 +2,7 @@
 
 > ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Most tweaks last until the next respring or reboot, but tools that change files or settings, such as Block Updates and Lock Screen Duration, stay on until you undo them. Back up anything important first.
 
-Beta 5 moves Cyanide to the newer Terminus core, brings tweaks to the iPhone 11 family and adds new Home Screen tweaks. It includes everything from the three Beta 5 previews.
+Beta 5 has a new Terminus core with much faster runs, brings tweaks to the iPhone 11 Pro and fixes a crash that could restart your iPhone after you closed Cyanide. It includes everything from the three Beta 5 previews.
 
 The app shows this beta as version 2.0.7. The previews were 2.0.4 to 2.0.6, and Beta 4 was 2.0.3.
 
@@ -10,85 +10,94 @@ The app shows this beta as version 2.0.7. The previews were 2.0.4 to 2.0.6, and 
 
 **On iOS 17, 18 or 26?** Stay on [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2). Beta 5 only runs on iOS 27.
 
-## New since preview 3
+## If you used a preview
 
-### Tweaks
+**Update as soon as you can.** The previews could restart your iPhone when iOS closed Cyanide while it still had kernel access, even minutes after a run had finished.
 
-- **Hide Dock Background** removes the glass behind the Dock icons and keeps the icons. It worked on an iPhone 17 Pro Max with 27.0.1, also with five Dock icons.
-- **Hide Page Dots** removes the dots on the Home Screen. Swiping quickly across them to change pages still works. It worked on the same iPhone.
+Cyanide now gives up kernel access about 10 seconds after you leave it, and before a respring. Tools that need it then ask for a new run. **Still don't close Cyanide during a run or respring**, because that can crash your iPhone.
 
-### One-time settings
+## New
 
-These are under Settings → Tweaks. They haven't been confirmed on a phone yet.
+- **Hide Dock Background** removes the glass behind the Dock icons and keeps the icons. It also works with five Dock icons.
+- **Hide Page Dots** removes the dots on the Home Screen. You can still swipe quickly across them to change pages.
+- **Remove Update Notice** clears the update badge and message already shown in Settings. You'll find it in Settings → Tweaks → OTA Updates while **Block Updates** is on.
+- **Parallax** stops the wallpaper and icons from moving when you tilt the iPhone. It's under Settings → Tweaks and hasn't been confirmed on a phone yet.
+- **AirDrop for Everyone** removes the 10-minute limit. It's under Settings → Tweaks and hasn't been confirmed on a phone yet.
+- **Czech (Čeština)** is available as a language.
 
-- **Parallax** stops the wallpaper and icons from moving when you tilt the iPhone.
-- **AirDrop for Everyone** removes the 10-minute limit.
+The Dock and page dot tweaks were tested on an iPhone 17 Pro Max with 27.0.1, and Remove Update Notice on an iPhone 11 Pro with 27.2.1.
 
-### Tweak queue
+## Tweak queue
 
 - **Tap a queued tweak** to change its settings.
 - **Apply a single tweak** without clearing the rest of the queue.
 - **Cancel** no longer looks disabled.
 
-### Fixed
+## Faster and more reliable runs
 
-- **Applying more tweaks after a run:** Cyanide can open one connection to the Home Screen each time it's launched. A second run could hang for five minutes or ask for a restart. It now tells you to close Cyanide and open it again, and offers a **Close…** button. If something really needs a restart, it still says so.
-- **Lock Screen Duration** no longer needs a connection to the Home Screen, which crashed an iPhone 11 Pro in Beta 4. It now works there with 27.2.1.
-- **iPhone restarting after you close Cyanide:** the previews could crash the iPhone if iOS ended Cyanide while it still had kernel access, for example when you swiped it away. Cyanide now gives up kernel access about 10 seconds after you leave it, and before a respring. After that, tools that need it ask for a new run.
-- **Auto-add selected app to Dock** keeps WhatsApp when you choose it. Before, every launch changed it back to Watusi. If you had picked WhatsApp, choose it again once.
-- **Choose Dock App** and **Choose Apps** could show an empty list on iOS 27. If that happens, they now list your Home Screen apps instead.
-- **Block Updates** no longer gets stuck after you apply tweaks.
-- **Root Access in File Browser** now offers to start a run when it needs kernel access, instead of only telling you to do it.
-
-## New Terminus core
-
+- **Faster:** on an iPhone 17 Pro Max with 27.0.1, a run with 3,355 calls took 23 seconds. On a tester's iPhone Air, a run that took ten minutes with the first preview took about ten seconds with the third.
 - **Fewer built-in tables:** Cyanide now works out most kernel details from your iPhone's exact kernelcache and hardware.
-- **Faster runs:** normal kernel reads and writes use a faster path. On an iPhone 17 Pro Max with 27.0.1, a run with 3,355 calls took 23 seconds.
-- **Cleaner end of a run:** Cyanide now removes its handler from the Home Screen process and checks that it's gone.
-- **Clearer failure message:** if Cyanide can't find the kernel's position, it asks you to restart instead of trying again without a chance.
-- **More reliable kernelcache downloads:** it prefers Apple's full restore files and handles servers that don't announce partial downloads.
+- **Cleaner end of a run:** Cyanide removes its handler from the Home Screen process and checks that it's gone.
+- **Better downloads:** the kernelcache download prefers Apple's full restore files and handles servers that don't announce partial downloads.
+- **Clearer messages:** Cyanide tells you when closing and reopening it is enough, and when your iPhone really needs a restart.
 
-## iPhone 11 family and SE (2nd generation)
+## Fixed
 
-Tweaks can now run on the iPhone 11, 11 Pro, 11 Pro Max and SE (2nd generation), through a separate connection method made for these models.
-
-- **Tested:** on an iPhone 11 Pro with 27.2.1, Disable App Library and Zero Wake Animation applied without a Home Screen restart. The Disable App Library run took 65 seconds.
-- **Not tested yet:** the other three models, and iOS 27.0, 27.0.1 and 27.2 on all four.
-
-Start with one simple tweak on these models.
+- **Second run in the same launch:** it could hang for five minutes or ask for a restart. Cyanide now asks you to close and reopen it, and offers a **Close…** button.
+- **Lock Screen Duration** crashed an iPhone 11 Pro in Beta 4. It now works there with 27.2.1.
+- **Auto-add selected app to Dock** changed WhatsApp back to Watusi at every launch. If you had picked WhatsApp, choose it once more. The log now says why an app couldn't be added.
+- **Choose Dock App** and **Choose Apps** could show an empty list. If that happens, they now list your Home Screen apps.
+- **Block Updates** could get stuck after you applied tweaks.
+- **Root Access in File Browser** now offers to start a run when it needs kernel access.
 
 ## Supported iPhones on iOS 27
 
-Both the model and the exact iOS build must match. Compared with [Beta 4](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-4), these are new:
+Both the model and the exact iOS build must match.
 
-| iPhone | iOS | Status |
-| --- | --- | --- |
-| iPhone 11 Pro | 27.2.1 (`24B156`) | Tweaks confirmed |
-| iPhone 11 Pro | 27.0 (`24A437`), 27.0.1 (`24A446`), 27.2 (`24B119`) | Not confirmed yet |
-| iPhone 11, 11 Pro Max, SE (2nd generation) | 27.0 (`24A437`), 27.0.1 (`24A446`), 27.2 (`24B119`), 27.2.1 (`24B156`) | Not confirmed yet |
-| iPhone 12, 12 Pro | 27.0.1 (`24A446`) only | Not confirmed yet |
+**Tweaks confirmed with Beta 5 or a preview**
 
-All models enabled in Beta 4 are still enabled. Those confirmations were made with the old core, so please report your result again. With the new core, Cyanide itself has only been tested on an iPhone 17 Pro Max (27.0.1) and an iPhone 11 Pro (27.2.1).
+| iPhone | iOS |
+| --- | --- |
+| iPhone 11 Pro | 27.2.1 (`24B156`) |
+| iPhone 12 Pro | 27.0.1 (`24A446`) |
+| iPhone 13 | 27.0 (`24A435`) |
+| iPhone 17 Pro | 27.0 (`24A437`), 27.2.1 (`24B156`) |
+| iPhone 17 Pro Max | 27.0 (`24A437`), 27.0.1 (`24A446`) |
+| iPhone Air | 27.0.1 (`24A446`) |
+| iPhone 18 Pro Max | 27.2 (`24B119`), 27.2.1 (`24B156`) |
+
+The iPhone 11 Pro and the iPhone 17 Pro Max with 27.0.1 were tested by the developer. The rest comes from testers. Thank you!
+
+**New since Beta 4, not confirmed yet**
+
+| iPhone | iOS |
+| --- | --- |
+| iPhone 11 | 27.0 (`24A437`), 27.2 (`24B119`), 27.2.1 (`24B156`) |
+| iPhone 11 Pro Max, SE (2nd generation) | 27.0 (`24A437`), 27.0.1 (`24A446`), 27.2 (`24B119`), 27.2.1 (`24B156`) |
+| iPhone 11 Pro | 27.0 (`24A437`), 27.0.1 (`24A446`), 27.2 (`24B119`) |
+| iPhone 12 | 27.0.1 (`24A446`) |
+
+All other models enabled in [Beta 4](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-4) are still enabled, but not confirmed with the new core.
 
 **Not supported:** the iPhone 12 mini and 12 Pro Max, the iPhone 12 and 12 Pro on other builds, betas of iOS 27, and iPads. A test on an iPad Air 5 (M1) ended in a crash, so Cyanide blocks it.
 
-## Language
-
-- **Czech (Čeština)** is new and complete.
-
 ## Known problems
 
-- **One run per launch:** to apply more tweaks after a run, close Cyanide and open it again. Tools that connect to the Home Screen, such as Automation Banners, count as a run too, and may only say that SpringBoard could not be reached.
-- **Don't close Cyanide during a run or respring.** It can still crash your iPhone.
-- **iPhone 16, 16 Plus, 16 Pro and 16 Pro Max on 27.2 and 27.2.1:** kernel access failed in Beta 4 ([#32](https://github.com/kolbicz/Cyanide-terminus/issues/32), [#81](https://github.com/kolbicz/Cyanide-terminus/issues/81), [#92](https://github.com/kolbicz/Cyanide-terminus/issues/92)). The new core sets this up differently, but nobody has confirmed a fix yet.
-- **Crashes reported with Beta 3:** iPhone 15 on 27.0.1 ([#47](https://github.com/kolbicz/Cyanide-terminus/issues/47)), iPhone 18 Pro Max on 27.2.1 ([#59](https://github.com/kolbicz/Cyanide-terminus/issues/59)), iPhone 14 Pro on 27.0.1 ([#63](https://github.com/kolbicz/Cyanide-terminus/issues/63)) and iPhone Air on 27.0.1 ([#21](https://github.com/kolbicz/Cyanide-terminus/issues/21)). We don't know yet whether the new core helps.
+- **One run per launch:** to apply more tweaks, close Cyanide and open it again. Tools that connect to the Home Screen, such as Automation Banners and Remove Update Notice, count as a run too. They may only say that SpringBoard could not be reached.
+- **iPhone 11 on 27.0.1:** Cyanide accepts it, but a tester's runs stopped before getting kernel access ([#53](https://github.com/kolbicz/Cyanide-terminus/issues/53)). The other iPhone 11 models may have the same problem on 27.0 and 27.0.1.
+- **iPhone 16 models on 27.2.1:** the first preview still failed on the 16 Pro ([#32](https://github.com/kolbicz/Cyanide-terminus/issues/32)). On the 16, a tester reports that Cyanide closes while it's getting kernel access ([#92](https://github.com/kolbicz/Cyanide-terminus/issues/92)).
+- **iPhone 15 Pro:** on 27.0.1, one tester's iPhone restarted twice while Cyanide was getting kernel access ([#40](https://github.com/kolbicz/Cyanide-terminus/issues/40)). On 27.2.1, a run couldn't connect to the Home Screen ([#49](https://github.com/kolbicz/Cyanide-terminus/issues/49)).
+- **Five Dock icons:** on an iPhone 17 Pro with 27.2.1, the Dock went back to four icons after several minutes and the fifth app was missing from the Home Screen ([#8](https://github.com/kolbicz/Cyanide-terminus/issues/8)). Call Recording Sound didn't work there either.
+- **Disable App Library:** on an iPhone 18 Pro Max with 27.2, the App Library still appears for a moment before it closes ([#84](https://github.com/kolbicz/Cyanide-terminus/issues/84)).
+- **Daemon Manager** can't get file access on the iPhone 13 with 27.0.1 ([#48](https://github.com/kolbicz/Cyanide-terminus/issues/48), [#155](https://github.com/kolbicz/Cyanide-terminus/issues/155)). Other tools that change files may fail there too.
+- **Crashes reported with Beta 3** on the iPhone 14 Pro ([#63](https://github.com/kolbicz/Cyanide-terminus/issues/63)) and iPhone 15 ([#47](https://github.com/kolbicz/Cyanide-terminus/issues/47)) with 27.0.1 haven't been retested yet.
 - **Icons can move after a restart** if you use a larger Home Screen grid or Dock.
 
 The live tweaks and tools that were turned off on iOS 27 in Beta 4 are still turned off.
 
 ## Help us confirm your iPhone
 
-Start with one simple tweak, such as Disable App Library, and tell us whether it applied. Reports from the iPhone 11 family, iPhone 12, 12 Pro and iPhone 16 models help most. Open an [issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) with your model, build and newest Cyanide log, plus the panic log if it restarted.
+Start with one simple tweak, such as Disable App Library, and tell us whether it applied. Reports from the iPhone 11 family, iPhone 12, 15 Pro and iPhone 16 models help most. Open an [issue](https://github.com/kolbicz/Cyanide-terminus/issues/new/choose) with your model, build and newest Cyanide log, plus the panic log if it restarted.
 
 ## Credits
 
