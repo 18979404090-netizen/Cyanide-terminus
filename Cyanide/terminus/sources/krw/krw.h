@@ -70,4 +70,11 @@ FOUNDATION_EXPORT BOOL krw_is_ready(void);
 FOUNDATION_EXPORT KRWInfo krw_info(void);
 FOUNDATION_EXPORT NSString *krw_last_error(void);
 
+/// True when the last krw_init failed because the KASLR disclosure found no
+/// unambiguous slide (the freed-page scan produced no usable frame chains, or
+/// their votes did not agree). A later attempt in the same boot is unlikely to
+/// succeed: ask the user to restart the device before running again. Other
+/// krw_init failures, such as a missing kernelcache, do not set this.
+FOUNDATION_EXPORT BOOL krw_last_init_requires_restart(void);
+
 NS_ASSUME_NONNULL_END

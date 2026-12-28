@@ -12,6 +12,7 @@ MAIN = r"""
 #import <Foundation/Foundation.h>
 #import <stdbool.h>
 static bool supported = true, duo, gTerminusCleanupIncomplete;
+static bool gTerminusKASLRRestartRequired;
 static int gTerminusHelperClient;
 static bool terminus_backend_target_supported(void) { return supported; }
 static BOOL TerminusDuoCleanupRequiresReboot(void) { return duo; }
@@ -29,6 +30,10 @@ int main(void) { @autoreleasepool {
     supported = false; duo = true; CHECK(false, "unsupported device");
     supported = true; CHECK(true, "SpringBoard still holds a handler");
     duo = false; gTerminusCleanupIncomplete = true; CHECK(true, "cleanup failure is process lifetime");
+    gTerminusCleanupIncomplete = false;
+    gTerminusKASLRRestartRequired = true; CHECK(true, "KASLR found no slide");
+    supported = false; CHECK(false, "unsupported device ignores KASLR latch");
+    gTerminusKASLRRestartRequired = false; supported = true;
     return bad != 0;
 } }
 """

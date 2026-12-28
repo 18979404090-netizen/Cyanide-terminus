@@ -3,6 +3,7 @@
 static KRWContext *gContext;
 static krw_log_block_t gLogger;
 static NSString *gLastError = @"";
+static BOOL gLastInitRequiresRestart = NO;
 static const NSTimeInterval KRWTransportQuiesceTimeout = 180.0;
 
 KRWContext *KRWAPIContext(void) {
@@ -113,6 +114,7 @@ int krw_init(krw_log_block_t logger) {
     [lock lock];
     @try {
         if (logger) gLogger = [logger copy];
+        gLastInitRequiresRestart = NO;
         if (gContext.primitiveActive) {
             KRWAPIClearError();
             return KRWStatusOK;
@@ -130,8 +132,11 @@ int krw_init(krw_log_block_t logger) {
 
         NSError *error = nil;
         if (![gContext initializeWithError:&error]) {
-            return KRWAPIFailInitialization(KRWStatusPrimitiveFailed,
+            BOOL requiresRestart = gContext.kaslrRecoveryFailed;
+            int status = KRWAPIFailInitialization(KRWStatusPrimitiveFailed,
                 error.localizedDescription ?: gContext.lastError);
+            gLastInitRequiresRestart = requiresRestart;
+            return status;
         }
         if (!gContext.ready) {
             return KRWAPIFailInitialization(KRWStatusNotReady,
@@ -246,6 +251,16 @@ NSString *krw_last_error(void) {
     [lock lock];
     @try {
         return [gLastError copy] ?: @"";
+    } @finally {
+        [lock unlock];
+    }
+}
+
+BOOL krw_last_init_requires_restart(void) {
+    NSRecursiveLock *lock = KRWAPILock();
+    [lock lock];
+    @try {
+        return gLastInitRequiresRestart;
     } @finally {
         [lock unlock];
     }

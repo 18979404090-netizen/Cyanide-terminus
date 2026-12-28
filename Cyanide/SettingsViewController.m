@@ -631,6 +631,10 @@ NSString * const kSettingsRunKRWFailedMessage =
     @"Failed: kernel primitives were not acquired. Please try running chain again.";
 NSString * const kSettingsRunNeedsRestartMessage =
     @"Restart your device, then run again.";
+// KASLR's freed-page scan found no usable kernel stack frames. Retrying in the
+// same boot repeats the failure; the next attempt needs a fresh boot.
+NSString * const kSettingsRunKASLRFailedMessage =
+    @"KASLR recovery failed. Restart your device, then run Terminus again.";
 
 // Auto-retry: when On, a chain run that fails to acquire KRW re-enters itself
 // instead of reporting failure, up to the attempt cap. Each attempt is an
@@ -10579,8 +10583,12 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (needsKernelPrimitiveStage) {
                 settings_progress(&step, total, "Racing kernel allocator for r/w primitives");
                 if (!settings_ensure_kexploit()) {
-                    runCompletionMessage = terminus_backend_needs_restart()
-                        ? kSettingsRunNeedsRestartMessage : kSettingsRunKRWFailedMessage;
+                    if (terminus_backend_kaslr_restart_required()) {
+                        runCompletionMessage = kSettingsRunKASLRFailedMessage;
+                    } else {
+                        runCompletionMessage = terminus_backend_needs_restart()
+                            ? kSettingsRunNeedsRestartMessage : kSettingsRunKRWFailedMessage;
+                    }
                     log_user("[RUN] %s\n", runCompletionMessage.UTF8String);
                     return;
                 }

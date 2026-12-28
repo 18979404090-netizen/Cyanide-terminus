@@ -107,6 +107,9 @@ typedef struct {
     // store proof in this boot. Without it, a completed load is not trusted.
     BOOL _acceptsS9CompletedLoad;
     BOOL _readContextReady;
+    // KASLR disclosure found no unambiguous slide. A later attempt in the same
+    // boot is unlikely to succeed; the caller should ask for a device restart.
+    BOOL _kaslrRecoveryFailed;
     uint64_t _readContextEnvelope;
     KRWBulkSessionState _bulk;
     KRWSocketCarrierState _socket;
@@ -117,6 +120,7 @@ typedef struct {
 @property(nonatomic, readonly) uint64_t scratchAddress;
 @property(nonatomic, readonly, getter=isReady) BOOL ready;
 @property(nonatomic, readonly, copy) NSString *lastError;
+@property(nonatomic, readonly) BOOL kaslrRecoveryFailed;
 
 - (instancetype)initWithLogger:(nullable krw_log_block_t)logger;
 - (BOOL)initializeWithError:(NSError **)error;

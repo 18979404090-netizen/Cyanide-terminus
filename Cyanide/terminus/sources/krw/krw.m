@@ -722,6 +722,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
 
 - (BOOL)initializeWithError:(NSError **)error {
     if (self.ready) return YES;
+    _kaslrRecoveryFailed = NO;
     NSString *machine = SysctlString("hw.machine") ?: @"";
     NSString *build = SysctlString("kern.osversion") ?: @"";
     if (!machine.length || !build.length) {
@@ -816,6 +817,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         }
 
         if (status != KSLideStatusPass) {
+            _kaslrRecoveryFailed = (status == KSLideStatusNotFound);
             return [self fail:[NSString stringWithFormat:
                 @"KASLR disclosure did not pass: %s",
                 kslide_last_reason()] code:12 error:error];
