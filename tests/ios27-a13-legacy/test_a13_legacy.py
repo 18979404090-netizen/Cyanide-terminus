@@ -25,6 +25,20 @@ def main():
     assert "thread_machine_flags" in A13
     assert "TerminusA13LegacySessionStop" in A13
     assert "terminus_backend_springboard_session_supported" not in A13
+    # Steady-state calls must leave the ANE bulk session in favour of the
+    # socket carrier; only session setup and the TRO action-clear dance need
+    # kmax64. The per-call clear must be one exact write, not ANE zero+max.
+    assert "krw_kmax64(thread + RC_THREAD_OPTIONS" not in A13
+    assert "krw_kwrite64_exact(thread + RC_THREAD_OPTIONS," in A13
+    assert "TerminusLegacyBulkEnd(&steadyBulkError)" in A13
+    assert 'calls=%s' in A13
+    stop = A13[A13.index("void TerminusA13LegacySessionStop"):A13.index("bool TerminusA13LegacyCallName")]
+    assert stop.index("TerminusLegacyBulkBegin(&bulkError)") < stop.index("TerminusLegacyClearActions()")
+    assert stop.index("TerminusLegacyBulkBegin(&bulkError)") < stop.index("TerminusLegacyClearActions()") < stop.index("rc_session_stop(")
+    start = A13[A13.index("BOOL started = rc_session_start("):A13.index("void TerminusA13LegacySessionStop")]
+    assert start.index("rc_session_start(") < start.index("TerminusLegacyBulkEnd(&steadyBulkError)") < start.index("gTerminusLegacyActive = YES")
+    call = A13[A13.index("static uint64_t rc_session_call_core("):A13.index("static uint64_t rc_session_call(")]
+    assert call.index("rc_target_clear_in_mach_exception") < call.index("s->havePending = NO;") < call.index("rc_reply(&exc, &st);")
 
     assert 'TerminusA13MemorySelfTest' in SET
     assert 'remote_write(remoteBuf, pattern, sizeof(pattern))' in SET
