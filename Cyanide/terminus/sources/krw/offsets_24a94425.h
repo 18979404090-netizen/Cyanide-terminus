@@ -93,6 +93,12 @@ typedef struct {
     uint32_t thread_ro_owner;
     uint32_t thread_ro_task;
     uint32_t thread_ro_exc_actions;
+    // Decoded by the current core and filled by the live layout overlay.
+    uint32_t thread_ro_proc;
+    uint32_t proc_ro_task;
+    uint32_t exception_action_size;
+    uint64_t tro_lock_return;
+    int32_t tro_spill_from_fp;
 
     uint32_t arm_kernel_saved_state_sp;
 
@@ -101,6 +107,10 @@ typedef struct {
     uint32_t ipc_entry_size;
     uint32_t ipc_port_kobject;
 } KRWDuoRemoteCallOffsets;
+
+// Returns the target's legacy table with the live 42-bit RemoteCall fields
+// overlaid from rc_layout. All translation units share this effective copy.
+const KRWDuoRemoteCallOffsets *KRWDuoRemoteCallOffsetsEffective(void);
 
 static const KRWDuoRemoteCallOffsets kKRWDuoRemoteCallOffsets24A94425 = {
     /* proc_iterate / proc_find. */
@@ -2721,6 +2731,6 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
 
 /* Existing call sites use both address-of and direct-member forms. */
 #define kKRWDuoRemoteCallOffsetsCurrent \
-    (*KRWDuoRemoteCallOffsetsForCurrentTarget())
+    (*KRWDuoRemoteCallOffsetsEffective())
 
 #endif

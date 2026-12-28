@@ -10595,6 +10595,22 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 BOOL passed = (magic == 0x100000cfeedfacfULL);
                 log_user("[TERMINUS] self-test: base=%#llx magic=%#llx %s\n",
                          g_kernel_base, magic, passed ? "PASS" : "FAIL");
+                if (passed && [d boolForKey:@"TerminusLayoutSelfTest"]) {
+                    NSString *layoutError = nil;
+                    BOOL layoutPassed =
+                        TerminusDynamicLayoutSelfTest(&layoutError);
+                    if (layoutPassed) {
+                        log_user("[TERMINUS] layout self-test PASS\n");
+                    } else {
+                        log_user("[TERMINUS] layout self-test FAIL: %s\n",
+                                 layoutError.UTF8String ?: "unknown error");
+                    }
+                    runSucceeded = passed && layoutPassed;
+                    runCompletionMessage = layoutPassed ?
+                        @"Terminus dynamic layout test complete." :
+                        @"Terminus dynamic layout test failed.";
+                    return;
+                }
                 if (passed && [d boolForKey:@"TerminusPidHashSelfTest"]) {
                     // proc_find uses the hash descriptor at 0xfffffff00ada7058
                     // (not the separate struct-pid table at +0x68), and the
