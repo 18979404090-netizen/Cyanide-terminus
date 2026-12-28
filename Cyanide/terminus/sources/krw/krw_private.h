@@ -9,7 +9,16 @@ FOUNDATION_EXPORT int krw_kread_bulk_session_begin(void);
 FOUNDATION_EXPORT int krw_kread_bulk_session_end(void);
 FOUNDATION_EXPORT int krw_kwrite64_observed(uint64_t kaddr, uint64_t value);
 FOUNDATION_EXPORT int krw_kmax64(uint64_t kaddr, uint64_t value);
+/// Exact aligned-qword store. Uses the active socket carrier when available,
+/// so normal RemoteCall writes stay fast. It falls back to the ANE exact path
+/// only when no socket carrier is active.
 FOUNDATION_EXPORT int krw_kwrite64_exact(uint64_t kaddr, uint64_t value);
+/// Exact aligned-qword store that deliberately bypasses the socket carrier.
+/// Use only while a worker helper owns a target lock or a blocked kernel stack
+/// makes the socket baseline-read/readback path unsafe. Normal RemoteCall and
+/// tweak writes must use krw_kwrite64_exact.
+FOUNDATION_EXPORT int krw_kwrite64_exact_blocked(
+    uint64_t kaddr, uint64_t value);
 /// Stores one aligned 8-byte word through the active socket without reading
 /// it back. The caller must own the target lifetime and any later proof. This
 /// is for fields such as AST bits that the kernel can consume immediately.
