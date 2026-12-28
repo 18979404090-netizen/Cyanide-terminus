@@ -22,6 +22,7 @@ The app shows this beta as version 2.0.4. Beta 4 was 2.0.3.
 
 - **Upstream RemoteCall orchestration not yet ported:** SpringBoard RemoteCall and tweaks still use Cyanide's existing orchestration layer. Upstream's newer RemoteCall engine and its 39-bit Legacy RemoteCall path are not part of this beta yet. The live layout resolver, 42-bit Duo handler teardown, stale-action handling and machine-flag restore are included.
 - **iPhone 11 family and SE (2nd generation):** the SpringBoard session is not supported on A13 in this build. Tools and tweaks that need that session are unavailable there; kernel read/write works. This corrects the device list in earlier beta notes.
+- **iPad Air 5 is not supported:** a 27.0.1 diagnostic self-test run on the iPad Air 5 (`iPad13,17`) panicked in a kernel data abort with a tagged 42-bit M1 pointer. The previous self-test-only allowance has been removed. This build blocks the iPad Air 5 even with the hidden `-TerminusSelfTest YES` argument; do not arm Terminus on it.
 - **Other iPhones:** the new core, layout resolver and 42-bit Duo session path have only been tested by Cyanide on the iPhone 11 Pro and iPhone 17 Pro Max. No tweak run was performed on the iPhone 17 Pro Max; treat tweak results on other models as unconfirmed.
 
 ## Also in this beta

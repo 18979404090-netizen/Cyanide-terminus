@@ -79,7 +79,8 @@ CASES += [(m, b, "27.0", f, None if b == "24A435" and m.startswith("iPhone19,") 
 KEYS = dict(t_tro="off_thread_t_tro", ctid="off_thread_ctid", ast="off_thread_ast", threads="off_thread_task_threads_next",
             code="off_thread_mach_exc_info_code", guard="off_task_task_exc_guard", cpu="off_thread_machine_cpu_data", name="off_proc_p_name",
             rop="off_thread_machine_rop_pid", jop="off_thread_machine_jop_pid")
-# The iPad Air 5 is open to the kernel self-test only; that needs its address range.
+# The iPad Air 5 (M1) is blocked even for the hidden self-test after its
+# 27.0.1 kernel data-abort panic; no diagnostic run is allowed.
 IPAD = ("iPad13,17", "24A446", "27.0.1", "0x1B588BB3")
 bad = 0
 with tempfile.TemporaryDirectory() as tmp:
@@ -103,9 +104,9 @@ with tempfile.TemporaryDirectory() as tmp:
             ok, why = not wrong, "own layout" if not wrong else "wrong: " + ", ".join(wrong)
         bad += not ok
         print("ok  " if ok else "FAIL", machine, build, why)
-    for args, want in (([], "blocked"), (["-TerminusSelfTest", "YES"], "VM_MIN_KERNEL_ADDRESS=0xfffffe0000000000")):
+    for args, label in (([], "normal run"), (["-TerminusSelfTest", "YES"], "self-test run")):
         out = subprocess.run([exe, *IPAD, *args], check=True, capture_output=True, text=True).stdout
-        ok = want in out
+        ok = out.strip().endswith("blocked")
         bad += not ok
-        print("ok  " if ok else "FAIL", "iPad13,17 24A446", "self-test: M-series address range" if args else "normal run: blocked")
+        print("ok  " if ok else "FAIL", "iPad13,17 24A446", f"{label}: blocked")
 sys.exit(bool(bad))
