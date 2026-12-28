@@ -1,20 +1,20 @@
-# Cyanide Terminus — Beta 5 preview
+# Cyanide Terminus — Beta 5 preview 2
 
 > ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Back up anything important first.
 
 Beta 5 is an upstream-core preview: it replaces Cyanide's vendored Terminus exploit core with the newer upstream version. It keeps Cyanide's kernelcache download path.
 
-This is the refreshed Beta 5 preview, build 2000005. It replaces the first Beta 5 preview and is still shown as version 2.0.4. The refresh adds the RemoteCall speed and KASLR-recovery fixes, hardened kernelcache downloads, the PR #38/#70 offsets, the restored A13 SpringBoard path and Czech localization.
+Beta 5 preview 2 is the refreshed preview, shown as version 2.0.5. It adds the RemoteCall speed and KASLR-recovery fixes, hardened kernelcache downloads, the PR #38/#70 offsets, the restored A13 SpringBoard path and Czech localization.
 
 The local iPad Air 5 (M1) support branch is still being ported. The iPad Air 5 remains disabled in this build and must not be armed with this preview.
 
-The app shows this preview as version 2.0.4. Beta 4 was 2.0.3.
+The app shows this preview as version 2.0.5. The first Beta 5 preview was 2.0.4 and Beta 4 was 2.0.3.
 
 **Before you update:** restart your iPhone, then install this refreshed preview over Beta 4 or the earlier Beta 5 preview.
 
 **On iOS 17, 18 or 26?** Stay on [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2). Beta 5 only runs on iOS 27.
 
-## Changed in this refresh
+## Changed in Beta 5 preview 2
 
 - **RemoteCall speed:** normal exact kernel writes use the socket fast path again. On the iPhone 17 Pro Max (27.0.1), a 3,355-call tweak run completed in 23.0 s with 0.1 ms average per dispatch. A TRO worker's blocked writes use the dedicated blocked-write path.
 - **KASLR failure recovery:** when the disclosure cannot find a usable kernel frame, Cyanide now tells you to restart the iPhone instead of retrying into a dead primitive.
