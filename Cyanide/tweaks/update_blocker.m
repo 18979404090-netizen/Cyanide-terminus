@@ -147,15 +147,21 @@ static int ub_create_temp(NSString *temp, NSString *target, BOOL existed)
         int fd = open_dprotected_np(path, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC, wanted, 0, 0644);
         if (fd >= 0 && fcntl(fd, F_GETPROTECTIONCLASS) == wanted) return fd;
         if (fd >= 0) { close(fd); unlink(path); }
-        for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil])
-            if ([name.pathExtension isEqualToString:@"plist"]) [sources addObject:[folder stringByAppendingPathComponent:name]];
     }
+    // Also for an existing file whose own clone iOS won't let us write.
+    for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil])
+        if ([name.pathExtension isEqualToString:@"plist"] && ![name isEqualToString:target.lastPathComponent])
+            [sources addObject:[folder stringByAppendingPathComponent:name]];
     for (NSString *source in sources) {
         if (cy_protection_class_of(source.fileSystemRepresentation) != wanted) continue;
-        if (clonefile(source.fileSystemRepresentation, path, CLONE_NOFOLLOW) != 0) continue;
+        if (clonefile(source.fileSystemRepresentation, path, CLONE_NOFOLLOW) != 0) {
+            if ([source isEqualToString:target]) log_user("[UPDATES] could not clone %s (errno %d)\n", source.fileSystemRepresentation, errno);
+            continue;
+        }
         (void)chmod(path, 0600);
         int fd = open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
         if (fd >= 0 && ftruncate(fd, 0) == 0) return fd;
+        if ([source isEqualToString:target]) log_user("[UPDATES] the clone of %s can't be written (errno %d)\n", source.fileSystemRepresentation, errno);
         if (fd >= 0) close(fd);
         unlink(path);
     }
@@ -173,7 +179,9 @@ static BOOL ub_write(NSString *path, NSDictionary *plist, BOOL existed)
     if (!data.length) return NO;
     struct stat old = {0};
     if (existed && lstat(path.fileSystemRepresentation, &old) != 0) return NO;
-    NSString *temp = [path stringByAppendingString:@".cyanide.tmp"];
+    // Not named after the file: iOS 27.2.1 refuses any new file whose name starts
+    // with com.apple.springboard.plist, but allows others in the same folder.
+    NSString *temp = [path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"cyanide-settings.tmp"];
     int fd = ub_create_temp(temp, path, existed);
     if (fd < 0) {
         log_user("[UPDATES] could not create a file next to %s (errno %d)\n", path.fileSystemRepresentation, errno);
@@ -188,7 +196,10 @@ static BOOL ub_write(NSString *path, NSDictionary *plist, BOOL existed)
         (void)vnode_apfs_chown(tmp, old.st_uid, old.st_gid);
         ok = lstat(tmp, &now) == 0 && now.st_uid == old.st_uid && now.st_gid == old.st_gid;
     }
-    ok = ok && rename(tmp, path.fileSystemRepresentation) == 0;
+    if (ok && rename(tmp, path.fileSystemRepresentation) != 0) {
+        log_user("[UPDATES] the edited copy is ready, but iOS refused to swap it in (errno %d)\n", errno);
+        ok = NO;
+    }
     if (!ok) {
         log_user("[UPDATES] writing %s failed (errno %d)\n", path.fileSystemRepresentation, errno);
         unlink(tmp);
@@ -298,4 +309,33 @@ BOOL cy_update_notices_set_hidden(BOOL hidden, NSString **error)
     if (!ok && error) *error = hidden ? @"New update messages could not be turned off. The block itself is not affected."
                                       : @"New update messages could not be allowed again.";
     return ok;
+}
+
+BOOL cy_preference_file_set(NSString *path, NSString *key, id value)
+{
+    if (!terminus_sbx_escape(nil) || !ub_restore_folder()) return NO;
+    return ub_change_file(path, value == nil, @[ key ], nil, ^NSDictionary *(NSDictionary *plist, NSDictionary *originals) {
+        NSMutableDictionary *result = [plist mutableCopy];
+        // `originals` is nil when Cyanide hasn't changed this file.
+        if (value || originals) result[key] = value ?: originals[key];
+        return result;
+    });
+}
+
+BOOL cy_preference_file_change(NSString *path, NSDictionary<NSString *, id> *changes)
+{
+    // Without root, only a folder that is writable as it is.
+    BOOL root = terminus_sbx_is_escaped();
+    NSString *folder = path.stringByDeletingLastPathComponent;
+    if (!root && access(folder.fileSystemRepresentation, R_OK | W_OK | X_OK) != 0) return NO;
+    if (root && (!ub_restore_folder() || !ub_open_folder(folder))) { (void)ub_restore_folder(); return NO; }
+    BOOL existed = NO, ok = NO;
+    NSDictionary *plist = ub_read(path, &existed);
+    if (plist) {
+        NSMutableDictionary *result = [plist mutableCopy];
+        for (NSString *key in changes) result[key] = changes[key] == NSNull.null ? nil : changes[key];
+        ok = [result isEqualToDictionary:plist] || ub_write(path, result, existed);
+    }
+    log_user("[UPDATES] %s: change %s\n", path.fileSystemRepresentation, ok ? "ok" : "failed");
+    return (!root || ub_restore_folder()) && ok;
 }

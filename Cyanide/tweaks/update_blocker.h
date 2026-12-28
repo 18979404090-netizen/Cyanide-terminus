@@ -44,3 +44,11 @@ BOOL cy_update_block_set(CYUpdateBlock level, NSString **error);
 // Same requirements as cy_update_block_set().
 BOOL cy_update_notices_set_hidden(BOOL hidden, NSString **error);
 BOOL cy_update_notices_hidden(void);
+
+// One value in a preference file, written the same careful way; other settings
+// stay. nil puts back what was there before Cyanide's first change. Needs root
+// file access.
+BOOL cy_preference_file_set(NSString *path, NSString *key, id value);
+// Several values at once, NSNull removes one. Keeps no backup: the caller does.
+// Works with plain file access too if the folder is writable.
+BOOL cy_preference_file_change(NSString *path, NSDictionary<NSString *, id> *changes);

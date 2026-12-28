@@ -32,8 +32,8 @@ Installed from the in-app Installer, except the one-shot tweaks under
 [Settings → Tweaks](#settings--tweaks). Most tweaks are applied in memory for the
 current boot, and a respring undoes them. A few write files or system settings
 that last beyond a respring or reboot: the OTA blocker, the call recording
-sound, Passcode Style, Lock Screen Duration, Automation Banners, Watch Pairing,
-Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
+sound, Passcode Style, Lock Screen Duration, Parallax, AirDrop for
+Everyone, Liquid Glass, Automation Banners, Watch Pairing, Supervision and the Daemon Manager stay until you switch them off in Cyanide, and
 the Cache Cleaner deletes what you select.
 
 On iOS 27 (Terminus), **OTA Updates**, **Supervision**, **Watch Pairing Override**,
@@ -66,6 +66,8 @@ in **OTA Updates** was tested on an iPhone 11 Pro with 27.2.1.
 | **Disable App Library** | Remove the App Library page |
 | **Disable Icon Fly-In** | Skip the icon spring animation |
 | **Hide New App Dots** | No blue dot next to new or updated apps |
+| **Hide Dock Background** | No glass or blur behind the Dock icons |
+| **Hide Page Dots** | No page dots on the Home Screen; the Search button stays |
 | **Zero Wake Animation** | Snap on instantly when waking |
 | **Zero Backlight Fade** | Instant lock/unlock backlight |
 | **Double-Tap to Lock** | Lock with a wallpaper double-tap |
@@ -144,6 +146,9 @@ These write a file or setting once, so they are not in the Installer.
 | Tweak | What it does |
 | --- | --- |
 | **Lock Screen Duration** | Keep the lock screen awake longer |
+| **Parallax** | Stop the wallpaper and icons from moving when you tilt the phone (iOS 27) |
+| **AirDrop for Everyone** | Remove the 10-minute limit on receiving from everyone (iOS 27) |
+| **Liquid Glass** | Remove glass highlights, shadows, or the Dock and Lock Screen glass (iOS 27) |
 | **Automation Banners** | Hide Shortcuts' "Running your automation" banner |
 | **Passcode Style** | Custom Lock Screen passcode keypad artwork |
 | **OTA Updates** | Enable or disable over-the-air system updates. Where iOS 27 forces its update services on, it blocks their update checks instead |
@@ -420,8 +425,10 @@ iOS/iPadOS 18.7.2 and 26.1. Later builds are outside this kernel exploit window.
 
 - [`opa334`](https://github.com/opa334): original [`darksword-kexploit`](https://github.com/opa334/darksword-kexploit), ChOma, and XPF — the kernel r/w primitive Cyanide is built on.
 - [Terminus](https://github.com/Revealer-team/Terminus) by the Revealer team: the iOS 27 kernel read/write primitive, KASLR resolver and RemoteCall code Cyanide uses on iOS 27 (GPL-3.0). See the [Terminus credits](https://github.com/Revealer-team/Terminus#credits) for everyone involved.
+- [FilzaJailed27](https://github.com/34306/FilzaJailed27) by [Huy Nguyen](https://github.com/34306) (`@Little_34306`): the sandbox token method Cyanide's root file access on iOS 27 is based on. See the [FilzaJailed27 credits](https://github.com/34306/FilzaJailed27#credit) for the full list.
 - [hotd0g](https://github.com/lostfnm/hotd0g) by Simon Münch (`lostfnm`): file access on iOS 27 without the exploit, taken from [WQ Files](https://github.com/kolbicz/WQFiles) (GPL-3.0-or-later).
 - [Stasis](https://github.com/forcequitOS/Stasis) by `forcequitOS` (MIT, © 2025 Taj • forcequitOS), based on OTADisabler by `ichitaso`: the settings Block Updates uses on iOS 27.
+- [Facet](https://github.com/huami1314/Facet) by `huamidev`, which credits [Nugget](https://github.com/leminlimez/Nugget) by `leminlimez`: the setting names for Parallax, AirDrop for Everyone and Liquid Glass.
 - [SysMetricMeasurement](https://github.com/abooodix0/SysMetricMeasurement) by `abooodix0`: the research behind the Process Viewer, which reads processes without kernel access.
 - [`wh1te4ever`](https://github.com/wh1te4ever): [`kfun` / `darksword-kexploit-fun`](https://github.com/wh1te4ever/darksword-kexploit-fun) — the RemoteCall implementation that lets a sideloaded app apply tweaks inside SpringBoard. Cyanide is a fork of this project.
 - [`rooootdev`](https://github.com/rooootdev): working kexploit behavior used to stabilize this fork, and [lara](https://github.com/rooootdev/lara), whose ideas App Decrypt, SpringBoard Tools and Font Overwrite are ported from (with permission).
