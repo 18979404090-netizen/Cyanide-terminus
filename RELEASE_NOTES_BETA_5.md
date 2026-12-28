@@ -1,18 +1,24 @@
-# Cyanide Terminus — Beta 5 preview 2
+# Cyanide Terminus — Beta 5 preview 3
 
 > ⚠️ **Still an early beta.** On iOS 27, a tweak run can crash or restart your iPhone. Back up anything important first.
 
 Beta 5 is an upstream-core preview: it replaces Cyanide's vendored Terminus exploit core with the newer upstream version. It keeps Cyanide's kernelcache download path.
 
-Beta 5 preview 2 is the refreshed preview, shown as version 2.0.5. It adds the RemoteCall speed and KASLR-recovery fixes, hardened kernelcache downloads, the PR #38/#70 offsets, the restored A13 SpringBoard path and Czech localization.
+Beta 5 preview 3 is shown as version 2.0.6. It adds the A13 socket-carrier and teardown fix and preliminary A13 support on iOS 27.0.1 (`24A446`) and 27.0 (`24A437`). It includes all Beta 5 preview 2 changes.
 
 The local iPad Air 5 (M1) support branch is still being ported. The iPad Air 5 remains disabled in this build and must not be armed with this preview.
 
-The app shows this preview as version 2.0.5. The first Beta 5 preview was 2.0.4 and Beta 4 was 2.0.3.
+The app shows this preview as version 2.0.6. Beta 5 preview 2 was 2.0.5, the first Beta 5 preview was 2.0.4 and Beta 4 was 2.0.3.
 
 **Before you update:** restart your iPhone, then install this refreshed preview over Beta 4 or the earlier Beta 5 preview.
 
 **On iOS 17, 18 or 26?** Stay on [Beta 2](https://github.com/kolbicz/Cyanide-terminus/releases/tag/beta-2). Beta 5 only runs on iOS 27.
+
+## Changed in Beta 5 preview 3
+
+- **A13 speed and teardown fix:** steady-state A13 Legacy target calls now use the socket carrier instead of keeping the temporary ANE bulk session open. On the iPhone 11 Pro (27.2.1), the A13 self-test dropped from 132 s to 39.5 s, and Hide App Library applied in 0.07 s (whole run 65 s) with no SpringBoard restart. The bulk session is reopened only for the TRO action-clear and final teardown so the target thread resumes in the proven order.
+- **Preliminary A13 27.0.1 and 27.0:** iPhone 11 / 11 Pro / 11 Pro Max / SE (2nd generation) are now admitted on 27.0.1 (`24A446`) and 27.0 (`24A437`). Apple's 27.0 and 27.0.1 A13 kernel and ANE driver are byte-identical. This is for tester validation: Cyanide has not yet run these builds on an A13 device. Report whether the A13 Legacy session opens, whether a short tweak applies, and whether SpringBoard stays up.
+- **A13 target data:** corrected the three `24A446` A13 selector rows' `thread_mach_exc_type` from `0xefc` to `0x3ac`, matching the live layout resolver.
 
 ## Changed in Beta 5 preview 2
 
@@ -34,7 +40,8 @@ The app shows this preview as version 2.0.5. The first Beta 5 preview was 2.0.4 
 
 ## Testing focus
 
-- **A13 Legacy path:** the iPhone 11 Pro (27.2.1) completed the A13 Legacy RemoteCall self-test, target `malloc`/write/read/free, and a Zero Wake Animation run. Testers on the iPhone 11, 11 Pro Max, SE 2 or 27.2 (24B119) should report whether the Legacy session opens and a single tweak applies. A13 target memory is slow in this preview; a short tweak run can take minutes.
+- **Preliminary A13 27.0.1 and 27.0:** testers on the iPhone 11, 11 Pro, 11 Pro Max or SE 2 on `24A446` or `24A437` should run Terminus, apply one short tweak and share the log. Report any failure to open the A13 Legacy session, a target write timeout, or a SpringBoard restart.
+- **A13 Legacy path:** the iPhone 11 Pro (27.2.1) completed the A13 Legacy RemoteCall self-test, target `malloc`/write/read/free, and a Zero Wake Animation run. Testers on the iPhone 11, 11 Pro Max, SE 2 or 27.2 (24B119) should report whether the Legacy session opens and a single tweak applies. The socket-carrier fix should make A13 target writes much faster; report any remaining timeout.
 - **42-bit RemoteCall and MTE panics:** this preview includes upstream's live RemoteCall layout, 42-bit MTE tag preservation, socket carrier and XNU exception-handler teardown. Reports of a kernel tag-check panic while applying a SpringBoard tweak are especially relevant.
 - **S9 and zero-store failures:** the new core derives the ANE carrier from the exact kernelcache and the live hardware. Cyanide's S9 store proof is retained. Reports where the zero carrier loaded but did not store (`zero64`/`S9` carriers) are especially relevant.
 - **Kernelcache download failures:** report the log lines for the chosen restore source, the range probe and the final attempt.
@@ -44,7 +51,7 @@ The app shows this preview as version 2.0.5. The first Beta 5 preview was 2.0.4 
 
 - **iPad Air 5 (`iPad13,17`, M1):** not enabled in this preview. A diagnostic self-test using the new core without Cyanide's local M1 carrier path panicked in a kernel data abort with a tagged 42-bit pointer. The local M1 carrier, h13 clone fallback and RemoteCall offsets are still being ported into the new core. This build blocks the iPad Air 5 even with the hidden `-TerminusSelfTest YES` argument; do not arm Terminus on it with this preview.
 - **Other 42-bit orchestration:** A13 now uses upstream's 39-bit Legacy RemoteCall engine. The 42-bit Duo path still uses Cyanide's existing orchestration layer; the newer upstream 42-bit orchestration engine is not part of this preview.
-- **Other iPhones:** the new core, layout resolver and 42-bit Duo session path have been tested by Cyanide on the iPhone 11 Pro and iPhone 17 Pro Max. The A13 Legacy path has only been tested on the iPhone 11 Pro with 27.2.1. Treat tweak results on other models as unconfirmed.
+- **Other iPhones:** the new core, layout resolver and 42-bit Duo session path have been tested by Cyanide on the iPhone 11 Pro and iPhone 17 Pro Max. The A13 Legacy path has only been tested on the iPhone 11 Pro with 27.2.1; the 27.0 and 27.0.1 A13 targets are preliminary. Treat tweak results on other models as unconfirmed.
 
 ## Also in this preview
 
