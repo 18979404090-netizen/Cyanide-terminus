@@ -72,6 +72,10 @@ CASES = [("iPhone12,1", "24B156", "27.2.1", LIGHTNING, A13), ("iPhone12,3", "24B
          ("iPhone18,5", "24B156", "27.2.1", NEW, A19),
          ("iPhone19,2", "24B156", "27.2.1", NEW, A20), ("iPhone19,3", "24B156", "27.2.1", NEW, A20),
          ("iPhone19,7", "24B156", "27.2.1", NEW, A20)]
+# iOS 27.0 (24A437) and its RC (24A435) use the 27.0.1 rows, except on phones that are
+# blocked there. There was no 24A435 firmware for the iPhone 18 Pro models.
+CASES += [(m, b, "27.0", f, None if b == "24A435" and m.startswith("iPhone19,") else want)
+          for m, build, _, f, want in CASES if build == "24A446" for b in ("24A435", "24A437")]
 KEYS = dict(t_tro="off_thread_t_tro", ctid="off_thread_ctid", ast="off_thread_ast", threads="off_thread_task_threads_next",
             code="off_thread_mach_exc_info_code", guard="off_task_task_exc_guard", cpu="off_thread_machine_cpu_data", name="off_proc_p_name",
             rop="off_thread_machine_rop_pid", jop="off_thread_machine_jop_pid")

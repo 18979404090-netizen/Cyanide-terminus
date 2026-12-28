@@ -278,3 +278,21 @@ Notes:
   least trusted row here. A18 Pro, HWX subtype 9; `read_s9_template.hwx` is
   byte-identical to ours and `zero_s9_template.hwx` is a new carrier whose
   sha256 matches the profile. No RemoteCall offsets were ported.
+
+## iOS 27.0 (`24A435`, `24A437`) uses the 27.0.1 profiles
+
+Compared on 2026-12-28 with `compare_kernelcaches.py`, using Apple's release
+kernelcaches from the IPSWs. For every phone below, the 27.0 and 27.0.1
+(`24A446`) kernelcaches have the same size, segments and component addresses,
+and `com.apple.kernel` and the ANE drivers are byte-for-byte the same. The 6 to
+10 KB that differ are in audio, touch, display and similar drivers, and in
+metadata. `build_alias.h` maps these pairs to `24A446`:
+
+- `24A435` and `24A437`: `iPhone14,2`-`14,8`, `iPhone15,2`-`15,5`,
+  `iPhone16,1`-`16,2`, `iPhone17,1`-`17,5`, `iPhone18,1`-`18,5`
+- `24A437` only (no `24A435` firmware exists): `iPhone19,2`, `iPhone19,3`,
+  `iPhone19,7`
+
+This proves the kernel addresses and layouts, not a run: no phone on 27.0 has
+run Cyanide with these profiles yet. The iPhone 11 and 12 families and SE 2 are
+blocked on 27.0.1, so they are not mapped.

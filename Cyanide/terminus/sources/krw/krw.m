@@ -1078,8 +1078,13 @@ static void KSLideLogToContext(void *opaque, const char *message) {
                               withIntermediateDirectories:YES
                                                attributes:nil
                                                     error:nil];
-    NSString *name = [NSString stringWithFormat:@"kernelcache.%@.im4p",
-        KRWTargetProfileName(_profile)];
+    // iOS 27.0 can use the 27.0.1 profile, but its kernelcache still differs in
+    // other drivers, so an update must not reuse the older file.
+    NSString *build = SysctlString("kern.osversion") ?: @"";
+    NSString *suffix = [build isEqualToString:@(_profile->build)] ? @"" :
+        [@"-on-" stringByAppendingString:build];
+    NSString *name = [NSString stringWithFormat:@"kernelcache.%@%@.im4p",
+        KRWTargetProfileName(_profile), suffix];
     return [directory URLByAppendingPathComponent:name];
 }
 

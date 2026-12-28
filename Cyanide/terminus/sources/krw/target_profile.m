@@ -4,6 +4,7 @@
 // LICENSE-Terminus-GPL-3.0.txt in Cyanide/terminus.
 
 #import "target_profile.h"
+#import "build_alias.h"
 
 #import "krw.h"
 
@@ -6902,6 +6903,8 @@ static const KRWTargetProfile kProfiles[] = {
 
 const KRWTargetProfile *KRWTargetProfileFind(NSString *machine,
                                              NSString *build) {
+    if (!machine.length || !build.length) return NULL;
+    build = @(KRWOffsetsBuild(machine.UTF8String, build.UTF8String));
     for (size_t i = 0; i < sizeof(kProfiles) / sizeof(kProfiles[0]); ++i) {
         const KRWTargetProfile *profile = &kProfiles[i];
         if ([machine isEqualToString:@(profile->machine)] &&
