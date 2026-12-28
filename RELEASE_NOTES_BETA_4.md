@@ -139,4 +139,4 @@ The contributors from [Beta 2](https://github.com/kolbicz/Cyanide-terminus/relea
 
 ## Source code
 
-This build was made from commit `TODO` (tag `beta-4`).
+This build was made from commit `01f4382` (tag `beta-4`).
