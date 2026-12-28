@@ -321,6 +321,13 @@ Ported from [`kolbicz/DarkSword-Tweaks`](https://github.com/kolbicz/DarkSword-Tw
 - **Block Updates** (iOS 27, where the update services can't be turned off):
   gives them an invalid update address and audience. Works after a restart and
   can also stop other Apple downloads. **Allow Updates Again** undoes it.
+- **Remove Update Notice**: clears the Settings icon's update badge and any
+  "update available" follow-ups still pending for Settings. The badge comes
+  from SpringBoard's update-badge preference and the follow-ups live behind
+  CoreFollowUp, so the clear runs inside SpringBoard (which holds the needed
+  entitlement) and requires kernel access. It removes the notice, not the
+  Software Update row itself. The button is only offered while Block Updates
+  is on; the action refuses to run if the block is not fully in place.
 - **Supervision** (Settings → Supervision): Activate / Deactivate set the
   `IsSupervised` flag in the configuration profiles'
   `CloudConfigurationDetails.plist`, with "Cyanide" as the organization. No

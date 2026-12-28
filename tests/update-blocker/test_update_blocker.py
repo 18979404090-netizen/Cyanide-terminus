@@ -16,6 +16,7 @@ int vnode_apfs_chown(const char *p, uid_t u, gid_t g) { return -1; }
 '''
 MAIN = r'''
 int main(int c, char **v) { @autoreleasepool {
+    if (c == 3 && !strcmp(v[1], "client")) { printf("%d", cy_update_notice_is_update_client(@(v[2]))); return 0; }
     if (c == 5 && !strcmp(v[1], "set")) { printf("%d", cy_preference_file_set(@(v[2]), @(v[3]), v[4][0] == '-' ? nil : @(atof(v[4])))); return 0; }
     if (c == 4 && !strcmp(v[1], "change")) { printf("%d", cy_preference_file_change(@(v[2]), @{ @(v[3]): @YES, @"Gone": NSNull.null })); return 0; }
     if (c == 3) { NSString *e = nil;
@@ -100,6 +101,13 @@ with tempfile.TemporaryDirectory() as t:
         assert notices("a") == "1 0" and load(service) == {"SULastDownload": "x"}
         service.write_bytes(plistlib.dumps({"SUDisableFollowUps": True}))   # set by someone else: kept
         notices("a"); assert load(service) == {"SUDisableFollowUps": True}
+        # Only Software Update's follow-ups are cleared, never another service's.
+        def client(what): return subprocess.run([t / "ubtest", "client", what], capture_output=True, text=True, check=True).stdout
+        assert client("com.apple.SoftwareUpdateServices.followup.updateAvailable") == "1"
+        assert client("com.apple.softwareupdateservicesui.followup.postupdate") == "1"
+        assert client("com.apple.softwareupdated.followup") == "1"
+        assert client("com.apple.followup.group.account") == "0"
+        assert client("com.apple.iCloud.FollowUp") == "0"
     finally:
         managed.parent.chmod(0o755)
         subprocess.run(["defaults", "delete", "ubtest"], capture_output=True)

@@ -104,6 +104,7 @@ extern kern_return_t mach_vm_deallocate(task_t task, mach_vm_address_t addr, mac
 #import "LanguageViewController.h"
 #import "UpdateChecker.h"
 #import "tweaks/update_blocker.h"
+#import "tweaks/update_notice_remote.h"
 #import "SBLArchiveExtractor.h"
 #import "NiceBarSettingsSupport.h"
 #import <WebKit/WebKit.h>
@@ -16243,6 +16244,10 @@ static NSString * const kGlassChoicePrefix = @"GlassChoice.";
         [self readUpdateBlockOfferingRun:YES];
         return;
     }
+    if ([action isEqualToString:@"updates-notice"]) {
+        [self runUpdateNoticeRemoval];
+        return;
+    }
     CYUpdateBlock level = [action isEqualToString:@"updates-block"] ? CYUpdateBlockAudience : CYUpdateBlockOff;
     settings_ensure_explicit_krw_async(self, @"OTA Updates", ^(BOOL ready) {
         if (!ready) return;
@@ -16250,7 +16255,7 @@ static NSString * const kGlassChoicePrefix = @"GlassChoice.";
                      promptsForRespring:NO
                            successText:level == CYUpdateBlockOff
                                ? @"Updates are allowed again. Restart the device to finish."
-                               : @"Updates are blocked after a restart. An update message that is already shown can stay."
+                               : @"Updates are blocked after a restart. An update notice that is already shown can be cleared with Remove Update Notice."
                                   work:^BOOL{
             if (!settings_try_claim_actions_lock("OTA Updates", "[UPDATES] Another action is already running.")) return NO;
             @try {
@@ -16275,6 +16280,101 @@ static NSString * const kGlassChoicePrefix = @"GlassChoice.";
                 settings_release_actions_lock();
             }
         }];
+    });
+}
+
+- (void)runUpdateNoticeRemoval
+{
+    if (!cy_update_block_likely_active()) {
+        settings_simple_alert(self, @"Remove Update Notice",
+                              @"Block updates first. This action is only available while updates are blocked.");
+        return;
+    }
+    if (settings_springboard_session_blocked()) {
+        settings_simple_alert(self, @"Remove Update Notice", kSettingsSpringBoardUnsupportedMessage);
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    settings_ensure_explicit_krw_async(self, @"Remove Update Notice", ^(BOOL ready) {
+        if (ready) [weakSelf performUpdateNoticeRemoval];
+    });
+}
+
+- (void)performUpdateNoticeRemoval
+{
+    settings_show_springboard_progress(@"Remove Update Notice");
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CYUpdateNoticeClearResult result = {0};
+        BOOL ok = NO;
+        NSString *error = nil;
+        BOOL badgeWasSet = NO, badgeCleared = NO;
+        BOOL badgeOk = NO;
+        BOOL badgeWasSetBefore = NO;
+        BOOL badgeHandled = NO;
+        NSString *badgeError = nil;
+        NSString *refusal = nil;
+        BOOL busy = !settings_try_claim_actions_lock("Remove Update Notice",
+                                                     "[NOTICE] Another action is already running.");
+        if (!busy) {
+            @try {
+                if (!cy_update_block_effective_active()) {
+                    refusal = @"Block updates first. Remove Update Notice is only available while updates are blocked.";
+                } else {
+                    badgeWasSetBefore = cy_update_notice_badge_state();
+                    @synchronized (settings_rc_lock()) {
+                        if (settings_ensure_springboard_remote_call_locked()) {
+                            ok = cy_update_notice_clear_in_springboard(&result, &error);
+                            if (!settings_has_persistent_springboard_remote_call_user() && g_springboard_rc_ready)
+                                settings_destroy_springboard_remote_call_locked_internal_ex(
+                                    "Remove Update Notice done", YES, YES);
+                        } else {
+                            error = @"The SpringBoard channel couldn't be opened. Nothing was changed.";
+                        }
+                    }
+                    badgeOk = cy_update_notice_badge_clear(&badgeWasSet, &badgeCleared, &badgeError);
+                    if (!badgeOk) log_user("[NOTICE] Settings badge preference: %s\n",
+                                           (badgeError ?: @"failed").UTF8String);
+                    badgeHandled = badgeOk || result.badgeSwitchReset;
+                }
+            } @finally {
+                settings_release_actions_lock();
+            }
+        }
+
+        NSString *message;
+        if (busy) {
+            message = @"Another action is running. Try again in a moment.";
+        } else if (refusal) {
+            message = refusal;
+        } else if (!ok || !badgeHandled) {
+            NSMutableString *text = [NSMutableString string];
+            if (!ok) [text appendString:error ?: @"The update message couldn't be removed."];
+            if (!badgeHandled) {
+                if (text.length) [text appendString:@" "];
+                [text appendString:badgeError ?: @"The Settings badge setting couldn't be cleared."];
+            }
+            message = text.length ? text : @"The update notice couldn't be removed. Check the log.";
+        } else {
+            NSMutableString *text = [NSMutableString string];
+            if (result.updateFollowUpsSeen > 0) {
+                [text appendFormat:@"Removed %d update message%s from Settings. ",
+                 result.updateFollowUpsCleared, result.updateFollowUpsCleared == 1 ? "" : "s"];
+            }
+            if (result.iconBadgeWasSet && result.iconBadgeCleared)
+                [text appendString:@"The Settings icon badge was cleared. "];
+            else if (badgeWasSetBefore && badgeHandled)
+                [text appendString:@"The Settings badge setting was cleared. "];
+            if (result.updateFollowUpsSeen > 0)
+                [text appendString:@"Open Settings again to see the change."];
+            message = text.length ? text : @"The update notice is clear.";
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            settings_remove_followup_progress();
+            typeof(self) strongSelf = weakSelf;
+            if (strongSelf) settings_simple_alert(strongSelf, @"Remove Update Notice", message);
+        });
     });
 }
 
@@ -16798,11 +16898,18 @@ static NSUInteger settings_tab_index_for_title(UITabBarController *tab, NSString
     if (!daemon_catalog_ota_disable_supported()) {
         if (!file_access_applies()) return @[];
         // Blocks the downloads instead of the services (update_blocker.h).
-        return @[
-            @{ @"kind": @"button", @"title": @"Block Updates",       @"action": @"updates-block" },
+        NSMutableArray<NSDictionary *> *rows = [NSMutableArray arrayWithObject:
+            @{ @"kind": @"button", @"title": @"Block Updates", @"action": @"updates-block" }];
+        // Only offer notice removal while Cyanide's own block is in place.
+        // With updates allowed again, the update service can immediately
+        // repost the badge, and the SpringBoard path is not worth using there.
+        if (cy_update_block_likely_active())
+            [rows addObject:@{ @"kind": @"button", @"title": @"Remove Update Notice", @"action": @"updates-notice" }];
+        [rows addObjectsFromArray:@[
             @{ @"kind": @"button", @"title": @"Allow Updates Again",  @"action": @"updates-allow" },
             @{ @"kind": @"button", @"title": @"Read Current Status",  @"action": @"updates-read" },
-        ];
+        ]];
+        return rows;
     }
     return @[
         @{ @"kind": @"button", @"title": @"Disable OTA Updates" },

@@ -8,8 +8,10 @@
 #import "../LogTextView.h"
 #import "../kexploit/terminus_sbx.h"
 #import "../kexploit/vnode.h"
+#import <CoreFoundation/CoreFoundation.h>
 #import <sys/clonefile.h>
 #import <sys/stat.h>
+#include <unistd.h>
 
 static NSString * const kUBInvalid = @"null";
 static NSString * const kUBAudience = @"MobileAssetAssetAudience";
@@ -285,10 +287,36 @@ BOOL cy_update_block_set(CYUpdateBlock level, NSString **error)
     return NO;
 }
 
+BOOL cy_update_block_likely_active(void)
+{
+    NSDictionary *backups = [NSUserDefaults.standardUserDefaults dictionaryForKey:kUBBackupKey];
+    if (![backups isKindOfClass:NSDictionary.class]) return NO;
+    for (NSString *path in cy_update_block_files())
+        if (![backups[path] isKindOfClass:NSDictionary.class]) return NO;
+    return YES;
+}
+
+BOOL cy_update_block_effective_active(void)
+{
+    if (!terminus_sbx_escape(nil)) return NO;
+    NSArray<NSString *> *files = cy_update_block_files();
+    return cy_update_block_read_file(files[0]) == CYUpdateBlockAudience &&
+           cy_update_block_read_file(files[1]) == CYUpdateBlockAudience;
+}
+
 #pragma mark - Update message and badge
 
 static NSString * const kUBServicePlist = @"/private/var/mobile/Library/Preferences/com.apple.softwareupdateservicesd.plist";
 static NSString * const kUBNoFollowUps = @"SUDisableFollowUps";
+static NSString * const kUBPreferencesPlist = @"/private/var/mobile/Library/Preferences/com.apple.Preferences.plist";
+static NSString * const kUBPreferencesDomain = @"com.apple.Preferences";
+static NSString * const kUBBadgeKey = @"kBadgedForSoftwareUpdateKey";
+static NSString * const kUBBadgeJumpOnceKey = @"kBadgedForSoftwareUpdateJumpOnceKey";
+
+extern void _CFPreferencesSetValueWithContainer(CFStringRef key, CFPropertyListRef value, CFStringRef domain,
+                                                CFStringRef user, CFStringRef host, CFStringRef container) __attribute__((weak_import));
+extern Boolean _CFPreferencesSynchronizeWithContainer(CFStringRef domain, CFStringRef user, CFStringRef host,
+                                                      CFStringRef container) __attribute__((weak_import));
 
 BOOL cy_update_notices_hidden(void)
 {
@@ -338,4 +366,134 @@ BOOL cy_preference_file_change(NSString *path, NSDictionary<NSString *, id> *cha
     }
     log_user("[UPDATES] %s: change %s\n", path.fileSystemRepresentation, ok ? "ok" : "failed");
     return (!root || ub_restore_folder()) && ok;
+}
+
+BOOL cy_update_notice_is_update_client(NSString *clientIdentifier)
+{
+    NSString *lower = clientIdentifier.lowercaseString;
+    // SoftwareUpdateServices, SoftwareUpdateServicesUI and softwareupdated all
+    // use this prefix for their follow-up clients. Other tools' follow-ups
+    // don't, so they are left alone.
+    return [lower hasPrefix:@"com.apple.softwareupdate"];
+}
+
+static BOOL ub_cf_bool(NSString *key, BOOL *found)
+{
+    if (found) *found = NO;
+    CFPropertyListRef value = CFPreferencesCopyValue((__bridge CFStringRef)key,
+        (__bridge CFStringRef)kUBPreferencesDomain,
+        kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    if (!value) return NO;
+    if (found) *found = YES;
+    BOOL result = NO;
+    if (CFGetTypeID(value) == CFBooleanGetTypeID()) {
+        result = CFBooleanGetValue((CFBooleanRef)value);
+    } else if (CFGetTypeID(value) == CFNumberGetTypeID()) {
+        int number = 0;
+        if (CFNumberGetValue((CFNumberRef)value, kCFNumberIntType, &number)) result = number != 0;
+    }
+    CFRelease(value);
+    return result;
+}
+
+static BOOL ub_badge_file(NSDictionary **plistOut, BOOL *mainKey, BOOL *jumpKey)
+{
+    NSDictionary *plist = ub_read(kUBPreferencesPlist, NULL);
+    if (plistOut) *plistOut = plist;
+    if (mainKey) *mainKey = plist ? [plist[kUBBadgeKey] boolValue] : NO;
+    if (jumpKey) *jumpKey = plist ? [plist[kUBBadgeJumpOnceKey] boolValue] : NO;
+    return plist != nil;
+}
+
+static BOOL ub_badge_cache_clear(void)
+{
+    for (NSString *key in @[ kUBBadgeKey, kUBBadgeJumpOnceKey ])
+        CFPreferencesSetValue((__bridge CFStringRef)key, kCFBooleanFalse,
+                              (__bridge CFStringRef)kUBPreferencesDomain,
+                              kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    Boolean synced = CFPreferencesSynchronize((__bridge CFStringRef)kUBPreferencesDomain,
+                                              kCFPreferencesCurrentUser, kCFPreferencesAnyHost);
+    if (ub_cf_bool(kUBBadgeKey, NULL) || ub_cf_bool(kUBBadgeJumpOnceKey, NULL)) {
+        if (_CFPreferencesSetValueWithContainer && _CFPreferencesSynchronizeWithContainer) {
+            for (NSString *key in @[ kUBBadgeKey, kUBBadgeJumpOnceKey ])
+                _CFPreferencesSetValueWithContainer((__bridge CFStringRef)key, kCFBooleanFalse,
+                                                    (__bridge CFStringRef)kUBPreferencesDomain,
+                                                    kCFPreferencesCurrentUser, kCFPreferencesAnyHost,
+                                                    CFSTR("/private/var/mobile"));
+            synced = _CFPreferencesSynchronizeWithContainer((__bridge CFStringRef)kUBPreferencesDomain,
+                                                            kCFPreferencesCurrentUser, kCFPreferencesAnyHost,
+                                                            CFSTR("/private/var/mobile"));
+        }
+    }
+    printf("[NOTICE] badge preference through cfprefsd: accepted=%d\n", synced ? 1 : 0);
+    return !(ub_cf_bool(kUBBadgeKey, NULL) || ub_cf_bool(kUBBadgeJumpOnceKey, NULL));
+}
+
+BOOL cy_update_notice_badge_clear(BOOL *wasSet, BOOL *cleared, NSString **error)
+{
+    if (wasSet) *wasSet = NO;
+    if (cleared) *cleared = NO;
+    (void)terminus_sbx_escape(nil);
+
+    BOOL fileMain = NO, fileJump = NO;
+    BOOL fileReadable = ub_badge_file(NULL, &fileMain, &fileJump);
+    BOOL cacheMainFound = NO, cacheJumpFound = NO;
+    BOOL cacheMain = ub_cf_bool(kUBBadgeKey, &cacheMainFound);
+    BOOL cacheJump = ub_cf_bool(kUBBadgeJumpOnceKey, &cacheJumpFound);
+    BOOL set = fileMain || fileJump || cacheMain || cacheJump;
+    if (wasSet) *wasSet = set;
+    printf("[NOTICE] badge preference before: file %s main=%d jump=%d; "
+           "cfprefsd main=%d%s jump=%d%s\n",
+           fileReadable ? "readable" : "unreadable", fileMain, fileJump,
+           cacheMain, cacheMainFound ? "" : "(absent)", cacheJump, cacheJumpFound ? "" : "(absent)");
+    if (!set) {
+        if (cleared) *cleared = YES;
+        return YES;
+    }
+
+    BOOL cacheCleared = ub_badge_cache_clear();
+    if (!cacheCleared) {
+        if (error) *error = @"The settings service kept the Settings badge value.";
+        return NO;
+    }
+
+    // cfprefsd writes the file a moment after accepting the value. Give it a
+    // chance, then make sure the file agrees as well.
+    BOOL fileMainNow = NO, fileJumpNow = NO;
+    for (int i = 0; i < 8; i++) {
+        if (ub_badge_file(NULL, &fileMainNow, &fileJumpNow) && !fileMainNow && !fileJumpNow) break;
+        usleep(250000);
+    }
+    if (fileMainNow || fileJumpNow) {
+        BOOL wrote = cy_preference_file_change(kUBPreferencesPlist,
+            @{ kUBBadgeKey: @NO, kUBBadgeJumpOnceKey: @NO });
+        BOOL afterMain = NO, afterJump = NO;
+        ub_badge_file(NULL, &afterMain, &afterJump);
+        printf("[NOTICE] badge preference file edit: %s, still main=%d jump=%d\n",
+               wrote ? "ok" : "failed", afterMain, afterJump);
+        if (afterMain || afterJump) {
+            if (error) *error = @"The Settings badge file couldn't be cleared.";
+            return NO;
+        }
+    }
+    if (cleared) *cleared = YES;
+    printf("[NOTICE] badge preference cleared\n");
+    return YES;
+}
+
+BOOL cy_update_notice_badge_state(void)
+{
+    (void)terminus_sbx_escape(nil);
+    BOOL fileMain = NO, fileJump = NO;
+    BOOL fileReadable = ub_badge_file(NULL, &fileMain, &fileJump);
+    BOOL cacheMainFound = NO, cacheJumpFound = NO;
+    BOOL cacheMain = ub_cf_bool(kUBBadgeKey, &cacheMainFound);
+    BOOL cacheJump = ub_cf_bool(kUBBadgeJumpOnceKey, &cacheJumpFound);
+    BOOL set = fileMain || fileJump || cacheMain || cacheJump;
+    printf("[NOTICE] badge preference before action: file %s main=%d jump=%d; "
+           "cfprefsd main=%d%s jump=%d%s -> %s\n",
+           fileReadable ? "readable" : "unreadable", fileMain, fileJump,
+           cacheMain, cacheMainFound ? "" : "(absent)", cacheJump,
+           cacheJumpFound ? "" : "(absent)", set ? "set" : "clear");
+    return set;
 }
