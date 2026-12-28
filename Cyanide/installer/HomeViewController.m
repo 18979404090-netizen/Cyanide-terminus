@@ -27,6 +27,8 @@ static const BOOL kHomeToolsAvailable = NO;
 @property (nonatomic, strong) UIStackView *stack;
 @property (nonatomic, weak) UIView *heroView;
 @property (nonatomic, weak) CAGradientLayer *heroGrad;
+@property (nonatomic, weak) UIStackView *quickRow;
+@property (nonatomic) CGFloat quickTitleWidth;   // widest title in quickRow
 @end
 
 @implementation HomeViewController
@@ -263,6 +265,15 @@ static const BOOL kHomeToolsAvailable = NO;
 - (void)viewDidLayoutSubviews
 {
     [super viewDidLayoutSubviews];
+    // Stack the two cards when a title wouldn't fit beside the other one, even
+    // slightly smaller. 98 is the card's icon, chevron and spacing.
+    CGFloat half = (self.view.bounds.size.width - kMargin * 2 - self.quickRow.spacing) / 2;
+    UILayoutConstraintAxis axis = half < 98.0 + self.quickTitleWidth * 0.8
+        ? UILayoutConstraintAxisVertical : UILayoutConstraintAxisHorizontal;
+    if (self.quickRow && self.quickRow.axis != axis) {
+        self.quickRow.axis = axis;
+        [self.view layoutIfNeeded];
+    }
     if (self.heroGrad && self.heroView) {
         self.heroGrad.frame = self.heroView.bounds;
     }
@@ -276,6 +287,8 @@ static const BOOL kHomeToolsAvailable = NO;
     row.axis = UILayoutConstraintAxisHorizontal;
     row.spacing = 12.0;
     row.distribution = UIStackViewDistributionFillEqually;
+    self.quickRow = row;
+    self.quickTitleWidth = 0;
 
     [row addArrangedSubview:[self actionCard:@"Packages"
                                        icon:@"shippingbox.fill"
@@ -322,6 +335,7 @@ static const BOOL kHomeToolsAvailable = NO;
     lbl.text = title;
     lbl.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
     lbl.textColor = UIColor.labelColor;
+    self.quickTitleWidth = MAX(self.quickTitleWidth, lbl.intrinsicContentSize.width);
     lbl.adjustsFontSizeToFitWidth = YES;   // one word: smaller reads better than split
     lbl.minimumScaleFactor = 0.7;
     [lbl setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
@@ -332,6 +346,8 @@ static const BOOL kHomeToolsAvailable = NO;
                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11.0 weight:UIImageSymbolWeightBold]]];
     chev.translatesAutoresizingMaskIntoConstraints = NO;
     chev.tintColor = UIColor.tertiaryLabelColor;
+    [chev setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    [chev setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [card addSubview:chev];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -382,8 +398,14 @@ static const BOOL kHomeToolsAvailable = NO;
     NSString *version = [latest[@"version"] isKindOfClass:NSString.class] ? latest[@"version"] : nil;
     NSArray *changes = [latest[@"changes"] isKindOfClass:NSArray.class] ? latest[@"changes"] : nil;
 
-    UILabel *header = [self sectionHeader:version.length
-        ? [NSString stringWithFormat:@"What's New in %@", [version hasPrefix:@"v"] ? [version substringFromIndex:1] : version]
+    // Other languages: the translated "What's New" plus the version.
+    NSString *whatsNew = CyanideLocalized(@"What's New");
+    BOOL translated = ![whatsNew isEqualToString:@"What's New"];
+    NSString *number = [version hasPrefix:@"v"] ? [version substringFromIndex:1] : version;
+    UILabel *header = [self sectionHeader:version.length && translated
+        ? [NSString stringWithFormat:@"%@ · %@", whatsNew, number]
+        : version.length
+        ? [NSString stringWithFormat:@"What's New in %@", number]
         : @"What's New"];
     [s addArrangedSubview:header];
     [s setCustomSpacing:18.0 afterView:header];
@@ -400,7 +422,8 @@ static const BOOL kHomeToolsAvailable = NO;
     // The whole card opens Settings → What's New; this row says so.
     UIButton *all = [UIButton buttonWithType:UIButtonTypeSystem];
     UIButtonConfiguration *cfg = [UIButtonConfiguration plainButtonConfiguration];
-    cfg.title = shown ? @"See All Changes" : @"See This Version's Changes";
+    // Configuration titles don't pass through the translation hooks.
+    cfg.title = CyanideLocalized(shown ? @"See All Changes" : @"See This Version's Changes");
     cfg.image = [UIImage systemImageNamed:@"chevron.right"
                         withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:12.0 weight:UIImageSymbolWeightSemibold]];
     cfg.imagePlacement = NSDirectionalRectEdgeTrailing;
