@@ -3,21 +3,26 @@ name: Build unsigned IPA (iPad15,7 24B156 candidate)
 on:
   push:
     branches: [main, master]
+    paths:
+      - 'Cyanide/**'
+      - 'tools/terminus/device_profiles/**'
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Xcode 27 / iOS 27 SDK runner image (arm64). Standard macOS images only ship Xcode 26.x.
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Select newest Xcode
+      - name: Show toolchain
         run: |
           ls -d /Applications/Xcode*.app || true
           XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer" || true
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos || true
 
