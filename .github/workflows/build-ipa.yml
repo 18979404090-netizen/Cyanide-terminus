@@ -1,0 +1,38 @@
+name: Build unsigned IPA (iPad15,7 24B156 candidate)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+
+      - name: Build unsigned arm64e IPA
+        run: |
+          chmod +x build.sh scripts/*.sh
+          ./build.sh
+
+      - name: List build products
+        run: ls -la build/ && ls -la build/Cyanide-*.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-iPad15,7-24B156-unsigned-ipa
+          path: build/Cyanide-*.ipa
+          if-no-files-found: error
+          retention-days: 30

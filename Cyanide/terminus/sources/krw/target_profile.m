@@ -13,6 +13,7 @@
 // helper protocol. Keep the identifiers stable even as the KRW core changes.
 static const KRWTargetProfile kProfiles[] = {
     { .identifier = "ipad16,1-24B156", .machine = "iPad16,1", .build = "24B156" },
+    { .identifier = "ipad15,7-24B156", .machine = "iPad15,7", .build = "24B156" },
     { .identifier = "iphone16,2-24A446", .machine = "iPhone16,2", .build = "24A446" },
     { .identifier = "iphone12,1-24A446", .machine = "iPhone12,1", .build = "24A446" },
     { .identifier = "iphone12,3-24A446", .machine = "iPhone12,3", .build = "24A446" },

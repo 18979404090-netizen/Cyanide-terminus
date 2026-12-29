@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "status": "candidate profile: Terminus layout derived from the exact iPad15,7 24B156 kernelcache (resolve + validate rc=0); RemoteCall offsets drafted with rcfinder (reference iPhone15,4 24B156, 24B156A16); not run on hardware",
+  "machine": "iPad15,7",
+  "build": "24B156",
+  "device": "iPad (A16, 11th generation) Wi-Fi",
+  "chip": "A16",
+  "hwx_cpu_subtype": 6,
+  "source": "iPad15,7 27.2.1 24B156 restore IPSW kernelcache.release.ipad15p; decompressed sha256 348c924b83a0014e8cc9970b9c4cab501143e9adc6499fa0ea6cffd1dddc1e6f; Terminus krw_kernel_layout_resolve rc=0 (aneGeneration 11 = AppleH11ANEInterface, legacy geometry readSinkLow 235 / writeLow 91, scratch size 0x3000); rcfinder --ref iphone15,4_24B156.kc --ref-target 24B156A16",
+  "addresses": {
+    "static_kernel_base": "0xfffffff00700c000",
+    "image_size": "0x3ff4000",
+    "text_exec_base": "0xfffffff00a2bc000",
+    "host_vm_info64_control_base": "0xfffffff00adf80f0",
+    "host_vm_info64_data_base": "0xfffffff00ae85650",
+    "bulk_read_control_base": "0xfffffff00adf81e0",
+    "bulk_read_data_base": "0xfffffff00ae858ec",
+    "bulk_read_ack_control_base": "0xfffffff00adf8118",
+    "bulk_read_ack_data_base": "0xfffffff00ae857f0",
+    "trace_ring_base": "0xfffffff00afbcb08",
+    "trace_ring_counter": "0xfffffff00afd4b08",
+    "scratch_base": "0xfffffff00aec5000"
+  },
+  "templates": [
+    "read_template",
+    "write_max_template",
+    "write_exact6_template",
+    "zero_template"
+  ],
+  "remotecall": "KRWDuoRemoteCallTarget24B156IPad15_7",
+  "runtime_validated": false,
+  "kernel_sha256": "348c924b83a0014e8cc9970b9c4cab501143e9adc6499fa0ea6cffd1dddc1e6f",
+  "firmware": {
+    "ipsw_url": "https://updates.cdn-apple.com/2026FallFCS/49305b30-c9f6-4d83-a1b9-724588b89304/iPad15,7_27.2.1_24B156_Restore.ipsw",
+    "version": "27.2.1"
+  },
+  "evidence": {
+    "ane_driver": "com.apple.driver.AppleH11ANEInterface @ 0xfffffff00741bd10",
+    "ane_firmware": "Firmware/ane/h15_ane_fw_themis_d7x.im4p (h15 -> subtype 6)",
+    "host_vm_info64_size": "0x1a0",
+    "trace_counter_offset": "0x18000",
+    "trace_ring_offset": "0x3fb0b08",
+    "scratch_size": "0x3000",
+    "remoteCall_draft": "rcfinder_ipad15,7_24B156_refA16.txt",
+    "unresolved_check_by_hand": ["proc_name", "task_itk_space", "task_exc_guard", "task_map_access_flags", "task_shared_region_slide", "thread_task_threads", "thread_t_tro", "thread_control_port", "thread_rop_pid", "thread_jop_pid", "thread_mach_exc_os_reason", "thread_mach_exc_type", "thread_mach_exc_code", "thread_mach_exc_subcode"],
+    "inherit_from_reference": ["proc_list_next", "pmap_tte", "thread_ro_owner", "thread_ro_proc", "proc_ro_task", "exception_action_size", "tro_lock_return", "ipc_entry_object", "ipc_entry_size"]
+  }
+}
