@@ -905,6 +905,12 @@ static const double kQuietMinPhase = 0.35;   // a phase stays readable at least 
         [self handleCarPlayURL:url completion:requester broughtToFront:broughtToFront];
         return;
     }
+    // cyanide://packages — home-screen web clip already points at the app;
+    // just land on the Packages tab instead of the Jailbreak page.
+    if ([url.host.lowercaseString isEqualToString:@"packages"]) {
+        [self selectPackagesTabIfPossible];
+        return;
+    }
     if (![url.host.lowercaseString isEqualToString:@"location-services"]) {
         NSLog(@"[URL] unhandled %@", url);
         if (requester) requester(NO, @"Unsupported link.");
@@ -1150,6 +1156,35 @@ static const double kQuietMinPhase = 0.35;   // a phase stays readable at least 
     if (![tab isKindOfClass:UITabBarController.class] || tab.viewControllers.count == 0) return;
     self.didSelectInitialTab = YES;
     tab.selectedIndex = 0; // Packages tab
+}
+
+// Jumps to the Packages tab (the web clip icon's URL: cyanide://packages).
+- (void)selectPackagesTabIfPossible {
+    UITabBarController *tab = (UITabBarController *)self.window.rootViewController;
+    if (![tab isKindOfClass:UITabBarController.class]) return;
+    NSArray<UIViewController *> *vcs = tab.viewControllers;
+    if (vcs.count == 0) return;
+    Class pkgCls = NSClassFromString(@"PackagesViewController");
+    for (NSUInteger i = 0; i < vcs.count; i++) {
+        UIViewController *vc = vcs[i];
+        UIViewController *root = vc;
+        if ([vc isKindOfClass:UINavigationController.class])
+            root = ((UINavigationController *)vc).viewControllers.firstObject;
+        if (pkgCls && [root isKindOfClass:pkgCls]) {
+            tab.selectedIndex = i;
+            NSLog(@"[URL] packages: selected Packages tab (%lu)", (unsigned long)i);
+            return;
+        }
+    }
+    for (NSUInteger i = 0; i < vcs.count; i++) {
+        NSString *t = vcs[i].tabBarItem.title ?: @"";
+        if ([t isEqualToString:@"Packages"] || [t isEqualToString:@"软件包"]) {
+            tab.selectedIndex = i;
+            NSLog(@"[URL] packages: selected tab by title (%lu)", (unsigned long)i);
+            return;
+        }
+    }
+    NSLog(@"[URL] packages: Packages tab not found");
 }
 
 
