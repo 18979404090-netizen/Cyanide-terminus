@@ -7,6 +7,7 @@
 #import "krw_private.h"
 #import "rc_layout.h"
 #import "../../../kexploit/terminus_backend.h"
+#import "../../../LogTextView.h"
 
 #import "offsets_24a94425.h"
 
@@ -1646,6 +1647,9 @@ static void RCDiscoverIPad15_7TaskSharedSlideOffset(uint64_t selfTask,
         return;
     }
     const uint32_t expected = (uint32_t)dyldSlide;
+    log_user("[TERMINUS] slide scan start expected=0x%x selfTask=0x%llx targetTask=0x%llx\n",
+             expected, (unsigned long long)selfTask,
+             (unsigned long long)targetTask);
     static const uint64_t windows[][2] = {
         {0x580, 0x700},
         {0x300, 0x580},
@@ -1679,6 +1683,10 @@ static void RCDiscoverIPad15_7TaskSharedSlideOffset(uint64_t selfTask,
                 if (selfValue == expected && targetValue == expected) {
                     TerminusResolvedTaskSharedSlideOffset = hit;
                     (void)KRWDuoRemoteCallOffsetsForCurrentTarget();
+                    (void)KRWDuoRemoteCallOffsetsEffective();
+                    log_user("[TERMINUS] slide scan hit offset=0x%x self=0x%x target=0x%x expected=0x%x both=1 effective=0x%x\n",
+                             hit, selfValue, targetValue, expected,
+                             (unsigned)KRWDuoRemoteCallOffsetsEffective()->task_shared_region_slide);
                     RCLog(logger,
                           @"RC DUO IPAD SHARED_SLIDE offset=0x%x self=0x%x target=0x%x expected=0x%x both=1",
                           hit, selfValue, targetValue, expected);
@@ -1691,10 +1699,25 @@ static void RCDiscoverIPad15_7TaskSharedSlideOffset(uint64_t selfTask,
     if (fallback != 0) {
         TerminusResolvedTaskSharedSlideOffset = fallback;
         (void)KRWDuoRemoteCallOffsetsForCurrentTarget();
+        (void)KRWDuoRemoteCallOffsetsEffective();
+        log_user("[TERMINUS] slide scan hit offset=0x%x expected=0x%x both=0 effective=0x%x\n",
+                 fallback, expected,
+                 (unsigned)KRWDuoRemoteCallOffsetsEffective()->task_shared_region_slide);
         RCLog(logger,
               @"RC DUO IPAD SHARED_SLIDE offset=0x%x expected=0x%x both=0",
               fallback, expected);
         return;
+    }
+    {
+        static const uint32_t probes[] = {0x618, 0x640, 0x644, 0x648, 0x724};
+        uint32_t pv[5] = {0};
+        for (unsigned i = 0; i < 5; ++i) {
+            NSError *pe = nil;
+            if (!RCRead32(selfTask + probes[i], &pv[i], &pe,
+                          @"slide probe")) pv[i] = 0xffffffffu;
+        }
+        log_user("[TERMINUS] slide scan not_found expected=0x%x probe 0x618=0x%x 0x640=0x%x 0x644=0x%x 0x648=0x%x 0x724=0x%x\n",
+                 expected, pv[0], pv[1], pv[2], pv[3], pv[4]);
     }
     RCLog(logger,
           @"RC DUO IPAD SHARED_SLIDE not_found expected=0x%x selfTask=0x%016llx targetTask=0x%016llx",
