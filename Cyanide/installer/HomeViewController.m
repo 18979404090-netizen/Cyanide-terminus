@@ -257,7 +257,7 @@ static NSString *homeDeviceModel(void)
                       symbol:(NSString *)symbol
                     boxColor:(UIColor *)boxColor
                    tintColor:(UIColor *)tint
-                    radioOut:(UIImageView **)radioOut
+                    radioOut:(UIImageView * __strong *)radioOut
 {
     UIControl *option = [[UIControl alloc] init];
     option.translatesAutoresizingMaskIntoConstraints = NO;
