@@ -11,6 +11,7 @@
 #import <UIKit/UIKit.h>
 #import <stdlib.h>
 #import <sys/sysctl.h>
+#include <string.h>
 #import <unistd.h>
 
 // RootHide-style hiding. Every boot gets a fresh random "jbrand"; anything we
@@ -19,6 +20,9 @@
 static NSString * const kRootHideEnabledKey = @"RootHideHidingEnabled";
 static NSString * const kRootHideJBrandKey  = @"RootHideJBrand";
 static NSString * const kRootHideBootKey    = @"RootHideJBrandBoot";
+static NSString * const kRootHideSBPIDKey   = @"RootHideAppliedSBPID";
+static NSString * const kRootHidePkgMgrKey  = @"RootHidePackageManager";
+static NSString * const kRootHideSBRestartNote = @"CYSpringBoardRestarted";
 
 static NSString *rootHideBootUUID(void)
 {
@@ -87,6 +91,40 @@ static void rootHideScrubEnvironment(void)
     for (size_t i = 0; i < sizeof(vars) / sizeof(vars[0]); i++) unsetenv(vars[i]);
 }
 
+static pid_t homeSpringBoardPID(void)
+{
+    int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0 };
+    size_t len = 0;
+    if (sysctl(mib, 4, NULL, &len, NULL, 0) != 0 || len == 0) return 0;
+    struct kinfo_proc *procs = malloc(len);
+    if (!procs) return 0;
+    pid_t found = 0;
+    if (sysctl(mib, 4, procs, &len, NULL, 0) == 0) {
+        int count = (int)(len / sizeof(struct kinfo_proc));
+        for (int i = 0; i < count; i++) {
+            if (strcmp(procs[i].kp_proc.p_comm, "SpringBoard") == 0) {
+                found = procs[i].kp_proc.p_pid;
+                break;
+            }
+        }
+    }
+    free(procs);
+    return found;
+}
+
+static NSString *homePackageManagerChoice(void)
+{
+    NSString *v = [NSUserDefaults.standardUserDefaults stringForKey:kRootHidePkgMgrKey];
+    if ([v isEqualToString:@"zebra"] || [v isEqualToString:@"sileo"]) return v;
+    return nil;
+}
+
+static NSString *homePackageManagerDisplayName(void)
+{
+    NSString *v = homePackageManagerChoice();
+    return [v isEqualToString:@"zebra"] ? @"Zebra" : @"Sileo";
+}
+
 static NSString *homeDeviceModel(void)
 {
     char value[64] = {0};
@@ -95,6 +133,219 @@ static NSString *homeDeviceModel(void)
         return [NSString stringWithUTF8String:value];
     return @"device";
 }
+
+
+#pragma mark - Package manager chooser (Dopamine-style)
+
+@interface RHPMChooserViewController : UIViewController
+@property (nonatomic, copy) void (^onContinue)(NSString *choice);
+@end
+
+@implementation RHPMChooserViewController
+{
+    CAGradientLayer *_chooserBG;
+    NSString *_selection;
+    UIImageView *_sileoRadio;
+    UIImageView *_zebraRadio;
+    UIButton *_continueButton;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+
+- (void)viewDidLoad
+{
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor colorWithRed:0.03 green:0.25 blue:0.24 alpha:1.0];
+
+    _chooserBG = [CAGradientLayer layer];
+    _chooserBG.colors = @[
+        (id)[UIColor colorWithRed:0.19 green:0.68 blue:0.56 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.05 green:0.45 blue:0.43 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.02 green:0.20 blue:0.24 alpha:1.0].CGColor,
+    ];
+    _chooserBG.startPoint = CGPointMake(0.0, 0.0);
+    _chooserBG.endPoint = CGPointMake(1.0, 1.0);
+    [self.view.layer insertSublayer:_chooserBG atIndex:0];
+
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.translatesAutoresizingMaskIntoConstraints = NO;
+    [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
+    close.tintColor = [UIColor colorWithWhite:1.0 alpha:0.7];
+    [close addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:close];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.translatesAutoresizingMaskIntoConstraints = NO;
+    title.text = CyanideLocalized(@"Choose a Package Manager");
+    title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    title.textColor = UIColor.whiteColor;
+    title.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:title];
+
+    UIControl *sileo = [self optionWithKey:@"sileo" title:@"Sileo" symbol:@"shippingbox.fill"
+                                  boxColor:[UIColor colorWithRed:0.16 green:0.72 blue:0.86 alpha:1.0]
+                                 tintColor:UIColor.whiteColor radioOut:&_sileoRadio];
+    UIControl *zebra = [self optionWithKey:@"zebra" title:@"Zebra" symbol:@"barcode"
+                                  boxColor:UIColor.whiteColor
+                                 tintColor:[UIColor colorWithWhite:0.15 alpha:1.0] radioOut:&_zebraRadio];
+    UIStackView *options = [[UIStackView alloc] initWithArrangedSubviews:@[sileo, zebra]];
+    options.translatesAutoresizingMaskIntoConstraints = NO;
+    options.axis = UILayoutConstraintAxisHorizontal;
+    options.spacing = 34.0;
+    options.alignment = UIStackViewAlignmentTop;
+    [self.view addSubview:options];
+
+    UILabel *hint = [[UILabel alloc] init];
+    hint.translatesAutoresizingMaskIntoConstraints = NO;
+    hint.text = CyanideLocalized(@"If you don't know which one to pick, choose Sileo");
+    hint.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
+    hint.textColor = [UIColor colorWithWhite:1.0 alpha:0.72];
+    hint.numberOfLines = 0;
+    hint.textAlignment = NSTextAlignmentCenter;
+    [self.view addSubview:hint];
+
+    _continueButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _continueButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [_continueButton setTitle:[NSString stringWithFormat:@"→ %@", CyanideLocalized(@"Continue")]
+                     forState:UIControlStateNormal];
+    _continueButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
+    [_continueButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [_continueButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.5] forState:UIControlStateDisabled];
+    _continueButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    _continueButton.layer.cornerRadius = 14.0;
+    _continueButton.layer.cornerCurve = kCACornerCurveContinuous;
+    _continueButton.layer.borderWidth = 1.0;
+    _continueButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+    _continueButton.enabled = NO;
+    _continueButton.alpha = 0.55;
+    [_continueButton addTarget:self action:@selector(continueTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_continueButton];
+
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [close.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:18],
+        [close.topAnchor constraintEqualToAnchor:safe.topAnchor constant:10],
+        [close.widthAnchor constraintEqualToConstant:36],
+        [close.heightAnchor constraintEqualToConstant:36],
+
+        [title.topAnchor constraintEqualToAnchor:safe.topAnchor constant:90],
+        [title.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:20],
+        [title.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-20],
+
+        [options.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [options.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:56],
+
+        [hint.topAnchor constraintEqualToAnchor:options.bottomAnchor constant:30],
+        [hint.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:34],
+        [hint.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-34],
+
+        [_continueButton.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:22],
+        [_continueButton.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-22],
+        [_continueButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-12],
+        [_continueButton.heightAnchor constraintEqualToConstant:52],
+    ]];
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+    _chooserBG.frame = self.view.bounds;
+}
+
+- (UIControl *)optionWithKey:(NSString *)key
+                       title:(NSString *)title
+                      symbol:(NSString *)symbol
+                    boxColor:(UIColor *)boxColor
+                   tintColor:(UIColor *)tint
+                    radioOut:(UIImageView **)radioOut
+{
+    UIControl *option = [[UIControl alloc] init];
+    option.translatesAutoresizingMaskIntoConstraints = NO;
+    option.tag = [key isEqualToString:@"zebra"] ? 1 : 0;
+    [option addTarget:self action:@selector(optionTapped:) forControlEvents:UIControlEventTouchUpInside];
+
+    UIView *box = [[UIView alloc] init];
+    box.translatesAutoresizingMaskIntoConstraints = NO;
+    box.backgroundColor = boxColor;
+    box.layer.cornerRadius = 15.0;
+    box.layer.cornerCurve = kCACornerCurveContinuous;
+    box.userInteractionEnabled = NO;
+
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:30
+                                                                                      weight:UIImageSymbolWeightSemibold];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:cfg]];
+    icon.translatesAutoresizingMaskIntoConstraints = NO;
+    icon.tintColor = tint;
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [box addSubview:icon];
+    [NSLayoutConstraint activateConstraints:@[
+        [box.widthAnchor constraintEqualToConstant:72],
+        [box.heightAnchor constraintEqualToConstant:72],
+        [icon.centerXAnchor constraintEqualToAnchor:box.centerXAnchor],
+        [icon.centerYAnchor constraintEqualToAnchor:box.centerYAnchor],
+    ]];
+
+    UILabel *name = [[UILabel alloc] init];
+    name.translatesAutoresizingMaskIntoConstraints = NO;
+    name.text = title;
+    name.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+    name.textColor = UIColor.whiteColor;
+    name.textAlignment = NSTextAlignmentCenter;
+
+    UIImageView *radio = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"circle"]];
+    radio.translatesAutoresizingMaskIntoConstraints = NO;
+    radio.tintColor = [UIColor colorWithWhite:1.0 alpha:0.85];
+    radio.contentMode = UIViewContentModeScaleAspectFit;
+    if (radioOut) *radioOut = radio;
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[box, name, radio]];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 8.0;
+    stack.userInteractionEnabled = NO;
+    [option addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.topAnchor constraintEqualToAnchor:option.topAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:option.bottomAnchor],
+        [stack.leadingAnchor constraintEqualToAnchor:option.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:option.trailingAnchor],
+        [radio.widthAnchor constraintEqualToConstant:24],
+        [radio.heightAnchor constraintEqualToConstant:24],
+    ]];
+    return option;
+}
+
+- (void)optionTapped:(UIControl *)sender
+{
+    BOOL zebra = (sender.tag == 1);
+    _selection = zebra ? @"zebra" : @"sileo";
+    _sileoRadio.image = [UIImage systemImageNamed:(zebra ? @"circle" : @"circle.inset.filled")];
+    _zebraRadio.image = [UIImage systemImageNamed:(zebra ? @"circle.inset.filled" : @"circle")];
+    _continueButton.enabled = YES;
+    _continueButton.alpha = 1.0;
+}
+
+- (void)continueTapped
+{
+    if (_selection.length == 0) return;
+    NSString *choice = _selection;
+    void (^done)(NSString *) = self.onContinue;
+    self.onContinue = nil;
+    __weak typeof(self) weakSelf = self;
+    [self dismissViewControllerAnimated:YES completion:^{
+        typeof(self) strongSelf = weakSelf;
+        if (strongSelf) strongSelf.onContinue = nil;
+        if (done) done(choice);
+    }];
+}
+
+- (void)closeTapped
+{
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+@end
 
 @interface HomeViewController ()
 @property (nonatomic, strong) CAGradientLayer *bgLayer;
@@ -107,6 +358,9 @@ static NSString *homeDeviceModel(void)
 @property (nonatomic, strong) NSTimer *progressTimer;
 @property (nonatomic) CGFloat fakeProgress;
 @property (nonatomic) BOOL jailbreaking;
+@property (nonatomic, strong) UILabel *packageManagerDetailLabel;
+@property (nonatomic) BOOL autoRestoreScheduled;
+@property (nonatomic) BOOL openPackageManagerAfterRun;
 @end
 
 @implementation HomeViewController
@@ -136,6 +390,14 @@ static NSString *homeDeviceModel(void)
     [nc addObserver:self
            selector:@selector(actionsDidComplete:)
                name:kSettingsActionsDidCompleteNotification
+             object:nil];
+    [nc addObserver:self
+           selector:@selector(appDidBecomeActive:)
+               name:UIApplicationDidBecomeActiveNotification
+             object:nil];
+    [nc addObserver:self
+           selector:@selector(springBoardRestarted:)
+               name:kRootHideSBRestartNote
              object:nil];
 }
 
@@ -236,11 +498,13 @@ static NSString *homeDeviceModel(void)
                                            detail:NULL
                                            action:@selector(respringTapped)
                                            isLast:NO]];
-    [rows addArrangedSubview:[self rowWithSymbol:@"shippingbox.fill"
-                                            title:CyanideLocalized(@"Package Manager")
-                                           detail:@"Sileo"
-                                           action:@selector(openPackagesTab)
-                                           isLast:NO]];
+    UIControl *pkgRow = [self rowWithSymbol:@"shippingbox.fill"
+                                      title:CyanideLocalized(@"Package Manager")
+                                     detail:homePackageManagerDisplayName()
+                                     action:@selector(openPackagesTab)
+                                     isLast:NO];
+    [rows addArrangedSubview:pkgRow];
+    self.packageManagerDetailLabel = [self detailLabelOfRow:pkgRow];
     [rows addArrangedSubview:[self rowWithSymbol:@"terminal.fill"
                                             title:CyanideLocalized(@"Log")
                                            detail:NULL
@@ -346,6 +610,7 @@ static NSString *homeDeviceModel(void)
     minLog.active = YES;
 
     [self refreshRootHideDetail];
+    [self refreshPackageManagerDetail];
 }
 
 // The right-aligned "detail" label inside a row (used for the RootHide row).
@@ -442,6 +707,7 @@ static NSString *homeDeviceModel(void)
 - (void)refreshStateUI
 {
     [self refreshRootHideDetail];
+    [self refreshPackageManagerDetail];
 
     if (self.jailbreaking) return;
     if (settings_run_in_flight()) {
@@ -450,17 +716,66 @@ static NSString *homeDeviceModel(void)
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreaking…") enabled:NO];
         return;
     }
-    if (settings_kernel_access_available()) {
+    BOOL kernel = settings_kernel_access_available();
+    pid_t sbpid = homeSpringBoardPID();
+    NSInteger saved = [NSUserDefaults.standardUserDefaults integerForKey:kRootHideSBPIDKey];
+    BOOL applied = kernel && (sbpid == 0 || saved == (NSInteger)sbpid);
+    if (applied) {
         self.statusLabel.text = CyanideLocalized(@"Jailbroken");
         self.statusLabel.textColor = [UIColor colorWithRed:0.80 green:1.0 blue:0.82 alpha:1.0];
-        self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · cleared on respring");
+        self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · auto-restores after respring");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak Again") enabled:YES];
+    } else if (kernel && sbpid > 0) {
+        // SpringBoard restarted (respring): the injected tweaks are gone but the
+        // kernel session is parked in launchd. Re-attach and re-apply right away.
+        self.statusLabel.text = CyanideLocalized(@"Resprung");
+        self.statusLabel.textColor = [UIColor colorWithRed:1.0 green:0.90 blue:0.60 alpha:1.0];
+        self.detailLabel.text = CyanideLocalized(@"SpringBoard restarted — auto-restoring…");
+        [self setJailbreakButtonTitle:CyanideLocalized(@"Restore") enabled:YES];
+        [self scheduleAutoRestore];
     } else {
         self.statusLabel.text = CyanideLocalized(@"Not Jailbroken");
         self.statusLabel.textColor = UIColor.whiteColor;
         self.detailLabel.text = CyanideLocalized(@"Tap the button below to start");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak") enabled:YES];
     }
+}
+
+- (void)refreshPackageManagerDetail
+{
+    if (!self.packageManagerDetailLabel) return;
+    self.packageManagerDetailLabel.text = homePackageManagerDisplayName();
+}
+
+- (void)scheduleAutoRestore
+{
+    if (self.autoRestoreScheduled) return;
+    self.autoRestoreScheduled = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf.autoRestoreScheduled = NO;
+        if (strongSelf.jailbreaking || settings_run_in_flight()) return;
+        if (!settings_kernel_access_available()) return;
+        pid_t sbpid = homeSpringBoardPID();
+        NSInteger saved = [NSUserDefaults.standardUserDefaults integerForKey:kRootHideSBPIDKey];
+        if (sbpid <= 0 || saved == (NSInteger)sbpid) return;
+        [strongSelf beginJailbreakRun];
+    });
+}
+
+- (void)appDidBecomeActive:(NSNotification *)note
+{
+    (void)note;
+    [self refreshStateUI];
+}
+
+- (void)springBoardRestarted:(NSNotification *)note
+{
+    (void)note;
+    [self refreshStateUI];
 }
 
 - (void)setJailbreakButtonTitle:(NSString *)title enabled:(BOOL)enabled
@@ -498,7 +813,31 @@ static NSString *homeDeviceModel(void)
         [self presentViewController:ac animated:YES completion:nil];
         return;
     }
+    if (homePackageManagerChoice() == nil) {
+        [self presentPackageManagerChooser];
+        return;
+    }
+    [self beginJailbreakRun];
+}
 
+- (void)presentPackageManagerChooser
+{
+    __weak typeof(self) weakSelf = self;
+    RHPMChooserViewController *chooser = [[RHPMChooserViewController alloc] init];
+    chooser.modalPresentationStyle = UIModalPresentationFullScreen;
+    chooser.onContinue = ^(NSString *choice) {
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [NSUserDefaults.standardUserDefaults setObject:choice forKey:kRootHidePkgMgrKey];
+        [strongSelf refreshPackageManagerDetail];
+        strongSelf.openPackageManagerAfterRun = YES;
+        [strongSelf beginJailbreakRun];
+    };
+    [self presentViewController:chooser animated:YES completion:nil];
+}
+
+- (void)beginJailbreakRun
+{
     self.jailbreaking = YES;
     self.fakeProgress = 0.04;
     self.progressView.hidden = NO;
@@ -552,15 +891,23 @@ static NSString *homeDeviceModel(void)
     if (success && !partial) {
         self.progressView.progress = 1.0;
         [self rootHideApplyScrub];
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        pid_t sbpid = homeSpringBoardPID();
+        if (sbpid > 0) [defaults setInteger:sbpid forKey:kRootHideSBPIDKey];
+        [defaults synchronize];
         self.statusLabel.text = CyanideLocalized(@"Jailbroken");
         self.statusLabel.textColor = [UIColor colorWithRed:0.80 green:1.0 blue:0.82 alpha:1.0];
-        self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · cleared on respring");
+        self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · auto-restores after respring");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak Again") enabled:YES];
+        BOOL openPackages = self.openPackageManagerAfterRun;
+        self.openPackageManagerAfterRun = NO;
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.1 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             typeof(self) strongSelf = weakSelf;
-            if (strongSelf && !strongSelf.jailbreaking) strongSelf.progressView.hidden = YES;
+            if (!strongSelf) return;
+            if (!strongSelf.jailbreaking) strongSelf.progressView.hidden = YES;
+            if (openPackages) [strongSelf openPackagesTab];
         });
     } else {
         self.progressView.hidden = YES;

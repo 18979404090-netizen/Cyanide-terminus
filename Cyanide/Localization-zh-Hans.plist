@@ -85,104 +85,6 @@
 	</array>
 	<key>strings</key>
 	<dict>
-		<key>Crash logs and app caches</key>
-		<string>崩溃日志和应用缓存</string>
-		<key>Delete crash logs</key>
-		<string>删除崩溃日志</string>
-		<key>Inspect processes without kernel access</key>
-		<string>无需内核访问即可查看进程</string>
-		<key>Invalid request.</key>
-		<string>无效的请求。</string>
-		<key>Another Location Services request came first.</key>
-		<string>另一个定位服务请求先到达。</string>
-		<key>A newer Location Services request replaced this one.</key>
-		<string>此请求已被更新的定位服务请求取代。</string>
-		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
-		<string>只有获得内核访问权限才能读取崩溃日志。轻点此处运行 Terminus。</string>
-		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
-		<string>正在连接 SpringBoard，可能需要约一分钟。请保持 Cyanide 打开。</string>
-		<key>Reading the current value…</key>
-		<string>正在读取当前值…</string>
-		<key>Allow Updates Again</key>
-		<string>重新允许更新</string>
-		<key>Block Updates</key>
-		<string>阻止更新</string>
-		<key>Updates are allowed again. Restart the device to finish.</key>
-		<string>已重新允许更新。请重启设备以完成。</string>
-		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
-		<string>重启后将阻止更新。已显示的更新提示可能会保留。</string>
-		<key>Updates are blocked. This works from the next restart on.</key>
-		<string>更新已被阻止。从下次重启开始生效。</string>
-		<key>Updates are not blocked.</key>
-		<string>更新未被阻止。</string>
-		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
-		<string>iOS 27 上的 iPhone 11 系列和 iPhone SE（第 2 代）尚不支持此功能。未作任何更改。</string>
-		<key>The file could not be read.</key>
-		<string>无法读取文件。</string>
-		<key>Parallax</key>
-		<string>视差效果</string>
-		<key>AirDrop for Everyone</key>
-		<string>对所有人开放隔空投送</string>
-		<key>Liquid Glass</key>
-		<string>Liquid Glass</string>
-		<key>Turn Off Parallax</key>
-		<string>关闭视差效果</string>
-		<key>Restore Parallax</key>
-		<string>恢复视差效果</string>
-		<key>Remove the 10-Minute Limit</key>
-		<string>解除 10 分钟限制</string>
-		<key>Restore the 10-Minute Limit</key>
-		<string>恢复 10 分钟限制</string>
-		<key>Remove Dock Highlight</key>
-		<string>移除程序坞高光</string>
-		<key>Remove Folder Highlights</key>
-		<string>移除文件夹高光</string>
-		<key>Remove Widget Highlights</key>
-		<string>移除小组件高光</string>
-		<key>Remove Glass Shadows</key>
-		<string>移除玻璃阴影</string>
-		<key>Dock Without Glass</key>
-		<string>无玻璃程序坞</string>
-		<key>Lock Screen Without Glass</key>
-		<string>无玻璃锁定屏幕</string>
-		<key>Apply Glass Settings</key>
-		<string>应用玻璃设置</string>
-		<key>Restore All Glass</key>
-		<string>恢复所有玻璃效果</string>
-		<key>Parallax is turned off. Respring now to apply?</key>
-		<string>视差效果已关闭。现在注销以应用吗?</string>
-		<key>Parallax is back to normal. Respring now to apply?</key>
-		<string>视差效果已恢复正常。现在注销以应用吗?</string>
-		<key>Parallax is turned off.</key>
-		<string>视差效果已关闭。</string>
-		<key>Parallax is on.</key>
-		<string>视差效果已开启。</string>
-		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
-		<string>10 分钟限制已解除。现在请在隔空投送设置中选择“所有人”。</string>
-		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
-		<string>10 分钟限制已恢复。请在隔空投送设置中检查谁可以向你发送内容。</string>
-		<key>The 10-minute limit is removed.</key>
-		<string>10 分钟限制已解除。</string>
-		<key>The 10-minute limit is active.</key>
-		<string>10 分钟限制正在生效。</string>
-		<key>The glass settings are saved. Respring now to apply?</key>
-		<string>玻璃设置已保存。现在注销以应用吗?</string>
-		<key>The glass is back to normal. Respring now to apply?</key>
-		<string>玻璃效果已恢复正常。现在注销以应用吗?</string>
-		<key>The switches now show the saved settings.</key>
-		<string>开关现在显示已保存的设置。</string>
-		<key>Root Access needs kernel access. Pull down to start a run.</key>
-		<string>Root 访问需要内核访问权限。下拉即可开始运行。</string>
-		<key>System Cleanup</key>
-		<string>系统清理</string>
-		<key>The Location Services request was superseded before it finished.</key>
-		<string>定位服务请求在完成前已被取代。</string>
-		<key>The Location Services retry was superseded before it finished.</key>
-		<string>定位服务重试在完成前已被取代。</string>
-		<key>Location Services request cancelled: kernel access was not acquired.</key>
-		<string>定位服务请求已取消：未获得内核访问。</string>
-		<key>Cyanide has no saved kernel access (for example after a restart). Open Cyanide and run it once, then try again.</key>
-		<string>Cyanide 没有已保存的内核访问（例如重启后）。请打开 Cyanide 运行一次，然后重试。</string>
 		<key>(no information)</key>
 		<string>（无信息）</string>
 		<key>12h time</key>
@@ -193,6 +95,8 @@
 		<string>三应用限制</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
+		<key>A newer Location Services request replaced this one.</key>
+		<string>此请求已被更新的定位服务请求取代。</string>
 		<key>A18 bounded search</key>
 		<string>A18 有界搜索</string>
 		<key>A18 exploit path</key>
@@ -217,16 +121,20 @@
 		<string>活动</string>
 		<key>Add</key>
 		<string>添加</string>
-		<key>Add a Source</key>
-		<string>添加软件源</string>
 		<key>Add Source</key>
 		<string>添加源</string>
+		<key>Add a Source</key>
+		<string>添加软件源</string>
 		<key>Add to Cache Cleaner?</key>
 		<string>添加到缓存清理？</string>
 		<key>Add to Favorites</key>
 		<string>添加到收藏</string>
+		<key>AirDrop for Everyone</key>
+		<string>对所有人开放隔空投送</string>
 		<key>All Keys</key>
 		<string>所有键</string>
+		<key>Allow Updates Again</key>
+		<string>重新允许更新</string>
 		<key>Altitude</key>
 		<string>海拔</string>
 		<key>Always On</key>
@@ -239,6 +147,8 @@
 		<string>另一个 Cyanide 操作正在运行。请稍后再试。</string>
 		<key>Another Cyanide action is still running. Try again in a moment.</key>
 		<string>另一个 Cyanide 操作仍在运行。请稍后再试。</string>
+		<key>Another Location Services request came first.</key>
+		<string>另一个定位服务请求先到达。</string>
 		<key>Another action is already running. Try again when it has finished.</key>
 		<string>另一个操作正在运行。请等待其完成后再试。</string>
 		<key>Another action is running. Try again in a moment.</key>
@@ -255,18 +165,20 @@
 		<string>应用更改</string>
 		<key>Apply Changes?</key>
 		<string>应用更改？</string>
+		<key>Apply Glass Settings</key>
+		<string>应用玻璃设置</string>
 		<key>Apply Installer changes right away</key>
 		<string>立即应用安装器更改</string>
 		<key>Apply Lock Screen Duration</key>
 		<string>应用锁屏时长</string>
-		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
-		<string>现在只应用这项调整？队列中的其他项目保持不变。</string>
 		<key>Apply Now</key>
 		<string>立即应用</string>
 		<key>Apply Pairing Override</key>
 		<string>应用配对覆盖</string>
 		<key>Apply Style Now</key>
 		<string>立即应用样式</string>
+		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
+		<string>现在只应用这项调整？队列中的其他项目保持不变。</string>
 		<key>Apps in use are left alone.</key>
 		<string>正在使用的应用会被跳过。</string>
 		<key>Arrange icons by page</key>
@@ -291,6 +203,8 @@
 		<string>电池、运行时间、内核访问、存储</string>
 		<key>Before You Clean</key>
 		<string>清理之前</string>
+		<key>Block Updates</key>
+		<string>阻止更新</string>
 		<key>Block if flashlight is on — In progress</key>
 		<string>手电筒开启时阻止 — 开发中</string>
 		<key>Block if media is active — In progress</key>
@@ -335,14 +249,16 @@
 		<string>检查更新</string>
 		<key>Checking Crash Logs</key>
 		<string>正在检查崩溃日志…</string>
-		<key>Checking for Updates…</key>
-		<string>正在检查更新…</string>
 		<key>Checking Running Apps</key>
 		<string>正在检查运行中的应用…</string>
+		<key>Checking for Updates…</key>
+		<string>正在检查更新…</string>
 		<key>Choose Position…</key>
 		<string>选择位置…</string>
 		<key>Choose Video…</key>
 		<string>选择视频…</string>
+		<key>Choose a Package Manager</key>
+		<string>请选择包管理器</string>
 		<key>Choose the app language.</key>
 		<string>选择应用语言。</string>
 		<key>Classic</key>
@@ -371,12 +287,18 @@
 		<string>清除已选视频</string>
 		<key>Close</key>
 		<string>关闭</string>
+		<key>Close Cyanide</key>
+		<string>关闭 Cyanide</string>
+		<key>Close Cyanide?</key>
+		<string>关闭 Cyanide？</string>
 		<key>Coefficient</key>
 		<string>系数</string>
 		<key>Community</key>
 		<string>社区</string>
 		<key>Confirm</key>
 		<string>确认</string>
+		<key>Connecting to SpringBoard. This can take about a minute. Keep Cyanide open.</key>
+		<string>正在连接 SpringBoard，可能需要约一分钟。请保持 Cyanide 打开。</string>
 		<key>Contents</key>
 		<string>内容</string>
 		<key>Continue</key>
@@ -395,24 +317,24 @@
 		<string>复制值</string>
 		<key>Counting…</key>
 		<string>正在统计…</string>
+		<key>Crash logs and app caches</key>
+		<string>崩溃日志和应用缓存</string>
+		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
+		<string>只有获得内核访问权限才能读取崩溃日志。轻点此处运行 Terminus。</string>
 		<key>Create</key>
 		<string>创建</string>
 		<key>Current (with unsaved changes)</key>
 		<string>当前（有未保存更改）</string>
 		<key>Cut</key>
 		<string>剪切</string>
-		<key>Data</key>
-		<string>数据</string>
-		<key>Deactivation pending</key>
-		<string>等待停用</string>
-		<key>Delete Backups</key>
-		<string>删除备份</string>
-		<key>Delete?</key>
-		<string>删除？</string>
+		<key>Cyanide has no saved kernel access (for example after a restart). Open Cyanide and run it once, then try again.</key>
+		<string>Cyanide 没有已保存的内核访问（例如重启后）。请打开 Cyanide 运行一次，然后重试。</string>
 		<key>DISABLED</key>
 		<string>已停用</string>
 		<key>Daemon Manager</key>
 		<string>守护进程管理器</string>
+		<key>Data</key>
+		<string>数据</string>
 		<key>Date</key>
 		<string>日期</string>
 		<key>Date + weekday</key>
@@ -421,10 +343,18 @@
 		<string>停用</string>
 		<key>Deactivate Supervision</key>
 		<string>停用监管</string>
+		<key>Deactivation pending</key>
+		<string>等待停用</string>
 		<key>Debug Overlay</key>
 		<string>调试叠加层</string>
 		<key>Delete</key>
 		<string>删除</string>
+		<key>Delete Backups</key>
+		<string>删除备份</string>
+		<key>Delete crash logs</key>
+		<string>删除崩溃日志</string>
+		<key>Delete?</key>
+		<string>删除？</string>
 		<key>Deselect All</key>
 		<string>取消全选</string>
 		<key>Device Artwork</key>
@@ -439,14 +369,16 @@
 		<string>已停用</string>
 		<key>Discard</key>
 		<string>放弃</string>
-		<key>Discard all pending activation / deactivation changes.</key>
-		<string>放弃所有待处理的启用和停用更改。</string>
 		<key>Discard Changes</key>
 		<string>放弃更改</string>
 		<key>Discard Changes?</key>
 		<string>放弃更改？</string>
+		<key>Discard all pending activation / deactivation changes.</key>
+		<string>放弃所有待处理的启用和停用更改。</string>
 		<key>Dock</key>
 		<string>程序坞</string>
+		<key>Dock Without Glass</key>
+		<string>无玻璃程序坞</string>
 		<key>Dock app bundle ID</key>
 		<string>程序坞应用 Bundle ID</string>
 		<key>Dock extra L/R</key>
@@ -581,14 +513,10 @@
 		<string>如何编写 Cyanide 调整</string>
 		<key>I Understand</key>
 		<string>我已了解</string>
-		<key>Import from Files…</key>
-		<string>从“文件”导入…</string>
-		<key>Install pending</key>
-		<string>等待安装</string>
-		<key>Install Running</key>
-		<string>正在安装</string>
 		<key>INSTALLED</key>
 		<string>已安装</string>
+		<key>If you don't know which one to pick, choose Sileo</key>
+		<string>如果你不确定选择哪一个比较好，请选择 Sileo</string>
 		<key>Import Custom Theme…</key>
 		<string>导入自定义主题…</string>
 		<key>Import Failed</key>
@@ -603,18 +531,38 @@
 		<string>导入主题文件夹…</string>
 		<key>Import failed.</key>
 		<string>导入失败。</string>
+		<key>Import from Files…</key>
+		<string>从“文件”导入…</string>
 		<key>In Development</key>
 		<string>开发中</string>
 		<key>Include Dock</key>
 		<string>包含程序坞</string>
+		<key>Inspect processes without kernel access</key>
+		<string>无需内核访问即可查看进程</string>
 		<key>Install</key>
 		<string>安装</string>
+		<key>Install Running</key>
+		<string>正在安装</string>
+		<key>Install pending</key>
+		<string>等待安装</string>
 		<key>Installed</key>
 		<string>已安装</string>
 		<key>Invalid Value</key>
 		<string>值无效</string>
+		<key>Invalid request.</key>
+		<string>无效的请求。</string>
 		<key>JIT Enabler</key>
 		<string>JIT 启用器</string>
+		<key>Jailbreak</key>
+		<string>越狱</string>
+		<key>Jailbreak Again</key>
+		<string>重新越狱</string>
+		<key>Jailbreak failed — check the log</key>
+		<string>越狱失败，请查看日志</string>
+		<key>Jailbreaking…</key>
+		<string>越狱中…</string>
+		<key>Jailbroken</key>
+		<string>已越狱</string>
 		<key>Keep Current</key>
 		<string>保持当前</string>
 		<key>Keep app alive in background</key>
@@ -635,8 +583,6 @@
 		<string>键已存在</string>
 		<key>Language</key>
 		<string>语言</string>
-		<key>Licenses</key>
-		<string>许可证</string>
 		<key>Language changed</key>
 		<string>语言已更改</string>
 		<key>Lara</key>
@@ -653,6 +599,10 @@
 		<string>旧芯片下限</string>
 		<key>Level</key>
 		<string>级别</string>
+		<key>Licenses</key>
+		<string>许可证</string>
+		<key>Liquid Glass</key>
+		<string>Liquid Glass</string>
 		<key>LiveWP</key>
 		<string>LiveWP</string>
 		<key>Load Saved Override</key>
@@ -663,16 +613,20 @@
 		<string>定位服务</string>
 		<key>Location Services Link</key>
 		<string>定位服务链接</string>
-		<key>Location Services links</key>
-		<string>定位服务链接</string>
 		<key>Location Services Off</key>
 		<string>定位服务已关闭</string>
 		<key>Location Services On</key>
 		<string>定位服务已开启</string>
+		<key>Location Services links</key>
+		<string>定位服务链接</string>
+		<key>Location Services request cancelled: kernel access was not acquired.</key>
+		<string>定位服务请求已取消：未获得内核访问。</string>
 		<key>Location Simulator</key>
 		<string>位置模拟器</string>
 		<key>Lock Screen Duration</key>
 		<string>锁屏时长</string>
+		<key>Lock Screen Without Glass</key>
+		<string>无玻璃锁定屏幕</string>
 		<key>Log</key>
 		<string>日志</string>
 		<key>Major Cities…</key>
@@ -693,10 +647,6 @@
 		<string>多手表切换</string>
 		<key>Multi-watch switch</key>
 		<string>多手表切换</string>
-		<key>No longer pending</key>
-		<string>已不在队列中</string>
-		<key>No matching container was found for this app.</key>
-		<string>未找到与此应用匹配的容器。</string>
 		<key>NSBar</key>
 		<string>NSBar</string>
 		<key>Name</key>
@@ -709,8 +659,14 @@
 		<string>新建文件夹</string>
 		<key>NiceBar Lite</key>
 		<string>NiceBar Lite</string>
+		<key>No longer pending</key>
+		<string>已不在队列中</string>
 		<key>No matches.</key>
 		<string>没有匹配项。</string>
+		<key>No matching container was found for this app.</key>
+		<string>未找到与此应用匹配的容器。</string>
+		<key>Not Jailbroken</key>
+		<string>未越狱</string>
 		<key>Not Now</key>
 		<string>以后再说</string>
 		<key>Not Saved</key>
@@ -723,18 +679,18 @@
 		<string>尚不可用</string>
 		<key>OK</key>
 		<string>好</string>
-		<key>On Disk</key>
-		<string>磁盘上的版本</string>
-		<key>Open as Text / Hex / Info</key>
-		<string>以文本／十六进制／信息模式打开</string>
 		<key>OTA Updates</key>
 		<string>OTA 更新</string>
 		<key>Off</key>
 		<string>关</string>
 		<key>On</key>
 		<string>开</string>
+		<key>On Disk</key>
+		<string>磁盘上的版本</string>
 		<key>Open QuickLoader</key>
 		<string>打开 QuickLoader</string>
+		<key>Open as Text / Hex / Info</key>
+		<string>以文本／十六进制／信息模式打开</string>
 		<key>Original Backup</key>
 		<string>原始备份</string>
 		<key>Originals</key>
@@ -743,10 +699,22 @@
 		<string>其他页面图标数</string>
 		<key>Overwrite</key>
 		<string>覆盖</string>
+		<key>Package Manager</key>
+		<string>包管理器</string>
 		<key>Packages</key>
 		<string>软件包</string>
 		<key>Page icon counts</key>
 		<string>页面图标数量</string>
+		<key>Parallax</key>
+		<string>视差效果</string>
+		<key>Parallax is back to normal. Respring now to apply?</key>
+		<string>视差效果已恢复正常。现在注销以应用吗?</string>
+		<key>Parallax is on.</key>
+		<string>视差效果已开启。</string>
+		<key>Parallax is turned off.</key>
+		<string>视差效果已关闭。</string>
+		<key>Parallax is turned off. Respring now to apply?</key>
+		<string>视差效果已关闭。现在注销以应用吗?</string>
 		<key>Passcode Style</key>
 		<string>密码样式</string>
 		<key>Performance HUD</key>
@@ -773,10 +741,14 @@
 		<string>QuickLoader</string>
 		<key>Quit</key>
 		<string>退出</string>
+		<key>Racing kernel allocator for r/w primitives</key>
+		<string>正在抢占内核分配器（r/w 原语）</string>
 		<key>Read Current Status</key>
 		<string>读取当前状态</string>
 		<key>Read Current Value</key>
 		<string>读取当前值</string>
+		<key>Reading the current value…</key>
+		<string>正在读取当前值…</string>
 		<key>Reboot</key>
 		<string>重启</string>
 		<key>Reboot?</key>
@@ -801,10 +773,20 @@
 		<string>移除</string>
 		<key>Remove (restore stock)</key>
 		<string>移除（恢复原版）</string>
+		<key>Remove Dock Highlight</key>
+		<string>移除程序坞高光</string>
+		<key>Remove Folder Highlights</key>
+		<string>移除文件夹高光</string>
+		<key>Remove Glass Shadows</key>
+		<string>移除玻璃阴影</string>
 		<key>Remove Override</key>
 		<string>移除覆盖</string>
+		<key>Remove Widget Highlights</key>
+		<string>移除小组件高光</string>
 		<key>Remove from Favorites</key>
 		<string>从收藏中移除</string>
+		<key>Remove the 10-Minute Limit</key>
+		<string>解除 10 分钟限制</string>
 		<key>Rename</key>
 		<string>重命名</string>
 		<key>Rename Key</key>
@@ -829,12 +811,18 @@
 		<string>Respring</string>
 		<key>Respring and reboot links</key>
 		<string>Respring 和重启链接</string>
+		<key>Respring clears the memory-only tweaks until the next jailbreak.</key>
+		<string>注销会撤销本次内存注入的插件，需重新越狱。</string>
 		<key>Respring?</key>
 		<string>要 Respring 吗？</string>
+		<key>Resprung</key>
+		<string>已注销</string>
 		<key>Restart Cyanide to apply the new language.</key>
 		<string>重启 Cyanide 以应用新语言。</string>
 		<key>Restore</key>
 		<string>恢复</string>
+		<key>Restore All Glass</key>
+		<string>恢复所有玻璃效果</string>
 		<key>Restore Icon Layout</key>
 		<string>恢复图标布局</string>
 		<key>Restore Original</key>
@@ -845,10 +833,14 @@
 		<string>恢复原始？</string>
 		<key>Restore Original…</key>
 		<string>恢复原始…</string>
+		<key>Restore Parallax</key>
+		<string>恢复视差效果</string>
 		<key>Restore Real Location</key>
 		<string>恢复真实位置</string>
 		<key>Restore Stock Switcher</key>
 		<string>恢复原版切换器</string>
+		<key>Restore the 10-Minute Limit</key>
+		<string>恢复 10 分钟限制</string>
 		<key>Retry</key>
 		<string>重试</string>
 		<key>Retry interval</key>
@@ -857,24 +849,26 @@
 		<string>还原</string>
 		<key>Review Folders</key>
 		<string>查看文件夹</string>
-		<key>Close Cyanide?</key>
-		<string>关闭 Cyanide？</string>
-		<key>Close Cyanide</key>
-		<string>关闭 Cyanide</string>
-		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
-		<string>要应用更多插件，请关闭 Cyanide 后重新打开。无需重启设备。本次运行中开启的插件会保留在队列中；其他项目请重新添加。</string>
+		<key>Root Access needs kernel access. Pull down to start a run.</key>
+		<string>Root 访问需要内核访问权限。下拉即可开始运行。</string>
+		<key>RootHide Hiding</key>
+		<string>RootHide 隐藏</string>
+		<key>RootHide hides every jailbreak trace from apps: a per-boot random jbrand, no files written outside the app container, and a 0-hit detection scan.</key>
+		<string>RootHide 隐藏已开启：每次开机随机 jbrand，不在 App 容器外写任何文件，常见越狱检测路径 0 命中。</string>
+		<key>RootHide hiding is off.</key>
+		<string>RootHide 隐藏已关闭。</string>
 		<key>Run Again</key>
 		<string>再次运行</string>
 		<key>Run Exploit</key>
 		<string>运行漏洞利用</string>
 		<key>Run a local .js tweak file</key>
 		<string>运行本地 .js 调整文件</string>
-		<key>Save Changes?</key>
-		<string>保存更改？</string>
 		<key>SBCustomizer</key>
 		<string>SBCustomizer</string>
 		<key>Save</key>
 		<string>保存</string>
+		<key>Save Changes?</key>
+		<string>保存更改？</string>
 		<key>Save Not Verified</key>
 		<string>保存未验证</string>
 		<key>Saved originals</key>
@@ -897,8 +891,6 @@
 		<string>选择所有应用</string>
 		<key>Select Automatically</key>
 		<string>自动选择</string>
-		<key>Select by Hand</key>
-		<string>手动选择</string>
 		<key>Select Items to Clean</key>
 		<string>选择要清理的项目</string>
 		<key>Select Large Caches (50 MB+)</key>
@@ -907,6 +899,8 @@
 		<string>选择主题</string>
 		<key>Select Video</key>
 		<string>选择视频</string>
+		<key>Select by Hand</key>
+		<string>手动选择</string>
 		<key>Selected Dock app</key>
 		<string>已选程序坞应用</string>
 		<key>Selected Style</key>
@@ -915,6 +909,10 @@
 		<string>已选主题</string>
 		<key>Selected Video</key>
 		<string>已选视频</string>
+		<key>Semi-jailbreak active · auto-restores after respring</key>
+		<string>半越狱生效中 · 注销后重开 App 自动恢复</string>
+		<key>Semi-jailbreak active · cleared on respring</key>
+		<string>半越狱生效中 · respring 后失效</string>
 		<key>Session note</key>
 		<string>会话备注</string>
 		<key>Set</key>
@@ -991,6 +989,8 @@
 		<string>SpringBoard 工具</string>
 		<key>SpringBoard could not be reached.</key>
 		<string>无法连接 SpringBoard。</string>
+		<key>SpringBoard restarted — auto-restoring…</key>
+		<string>SpringBoard 已重启，正在自动恢复…</string>
 		<key>SpringBoard tweaks for stock iOS</key>
 		<string>为原版 iOS 打造的 SpringBoard 调整</string>
 		<key>Starting…</key>
@@ -1011,28 +1011,56 @@
 		<string>切换器样式</string>
 		<key>System</key>
 		<string>系统</string>
+		<key>System Cleanup</key>
+		<string>系统清理</string>
 		<key>System Info</key>
 		<string>系统信息</string>
+		<key>Tap the button below to start</key>
+		<string>点击下方按钮开始半越狱</string>
 		<key>Target</key>
 		<string>目标</string>
 		<key>Tendies Wallpapers</key>
 		<string>Tendies 壁纸</string>
+		<key>The 10-minute limit is active.</key>
+		<string>10 分钟限制正在生效。</string>
+		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
+		<string>10 分钟限制已恢复。请在隔空投送设置中检查谁可以向你发送内容。</string>
+		<key>The 10-minute limit is removed.</key>
+		<string>10 分钟限制已解除。</string>
+		<key>The 10-minute limit is removed. Now choose Everyone in the AirDrop settings.</key>
+		<string>10 分钟限制已解除。现在请在隔空投送设置中选择“所有人”。</string>
+		<key>The Location Services request was superseded before it finished.</key>
+		<string>定位服务请求在完成前已被取代。</string>
+		<key>The Location Services retry was superseded before it finished.</key>
+		<string>定位服务重试在完成前已被取代。</string>
+		<key>The file could not be read.</key>
+		<string>无法读取文件。</string>
 		<key>The file could not be written.</key>
 		<string>无法写入文件。</string>
 		<key>The file was changed or replaced since you opened it. Overwrite it with your version?</key>
 		<string>此文件自打开以来已被修改或替换。要用你的版本覆盖吗？</string>
+		<key>The glass is back to normal. Respring now to apply?</key>
+		<string>玻璃效果已恢复正常。现在注销以应用吗?</string>
+		<key>The glass settings are saved. Respring now to apply?</key>
+		<string>玻璃设置已保存。现在注销以应用吗?</string>
 		<key>The list of disabled daemons could not be read. Check the log.</key>
 		<string>无法读取已停用的守护进程列表。请检查日志。</string>
+		<key>The switches now show the saved settings.</key>
+		<string>开关现在显示已保存的设置。</string>
 		<key>Theme</key>
 		<string>主题</string>
 		<key>Theme Format Guide</key>
 		<string>主题格式指南</string>
+		<key>This isn't supported on the iPhone 11 family and iPhone SE (2nd generation) on iOS 27 yet. Nothing was changed.</key>
+		<string>iOS 27 上的 iPhone 11 系列和 iPhone SE（第 2 代）尚不支持此功能。未作任何更改。</string>
 		<key>This package cannot be queued yet.</key>
 		<string>此软件包暂时无法加入队列。</string>
 		<key>This queue row was already applied or cleared.</key>
 		<string>此队列项目已应用或已清除。</string>
 		<key>Time + seconds</key>
 		<string>时间 + 秒</string>
+		<key>To apply more tweaks, close Cyanide and open it again. No restart is needed. Tweaks you turned on in this run stay queued; add anything else to the queue again.</key>
+		<string>要应用更多插件，请关闭 Cyanide 后重新打开。无需重启设备。本次运行中开启的插件会保留在队列中；其他项目请重新添加。</string>
 		<key>Tools</key>
 		<string>工具</string>
 		<key>Top Y offset</key>
@@ -1043,6 +1071,8 @@
 		<string>流量历史</string>
 		<key>Try the pe_v3 exploit path?</key>
 		<string>尝试 pe_v3 漏洞路径？</string>
+		<key>Turn Off Parallax</key>
+		<string>关闭视差效果</string>
 		<key>Turn system services off and on</key>
 		<string>开启或关闭系统服务</string>
 		<key>Turning Off Location Services</key>
@@ -1057,22 +1087,30 @@
 		<string>微调</string>
 		<key>Twitter</key>
 		<string>Twitter</string>
+		<key>UNSUPPORTED</key>
+		<string>不支持</string>
+		<key>UPDATE</key>
+		<string>更新</string>
 		<key>Unfinished Saves</key>
 		<string>未完成的保存</string>
 		<key>Unknown Source</key>
 		<string>未知源</string>
-		<key>UNSUPPORTED</key>
-		<string>不支持</string>
 		<key>Unsupported</key>
 		<string>不支持</string>
 		<key>Up to Date</key>
 		<string>已是最新版本</string>
 		<key>Update</key>
 		<string>更新</string>
-		<key>UPDATE</key>
-		<string>更新</string>
 		<key>Update Available</key>
 		<string>有可用更新</string>
+		<key>Updates are allowed again. Restart the device to finish.</key>
+		<string>已重新允许更新。请重启设备以完成。</string>
+		<key>Updates are blocked after a restart. An update message that is already shown can stay.</key>
+		<string>重启后将阻止更新。已显示的更新提示可能会保留。</string>
+		<key>Updates are blocked. This works from the next restart on.</key>
+		<string>更新已被阻止。从下次重启开始生效。</string>
+		<key>Updates are not blocked.</key>
+		<string>更新未被阻止。</string>
 		<key>Upside Down</key>
 		<string>上下颠倒</string>
 		<key>Use Original</key>
@@ -1099,42 +1137,14 @@
 		<string>新功能</string>
 		<key>Working</key>
 		<string>正在处理</string>
+		<key>hits</key>
+		<string>命中</string>
 		<key>iPad Dock</key>
 		<string>iPad 程序坞</string>
 		<key>watchOS Pairing Limit</key>
 		<string>watchOS 配对限制</string>
 		<key>watchOS limit</key>
 		<string>watchOS 限制</string>
-		<key>Jailbreak</key>
-		<string>越狱</string>
-		<key>Jailbreak Again</key>
-		<string>重新越狱</string>
-		<key>Jailbreaking…</key>
-		<string>越狱中…</string>
-		<key>Not Jailbroken</key>
-		<string>未越狱</string>
-		<key>Jailbroken</key>
-		<string>已越狱</string>
-		<key>Tap the button below to start</key>
-		<string>点击下方按钮开始半越狱</string>
-		<key>Semi-jailbreak active · cleared on respring</key>
-		<string>半越狱生效中 · respring 后失效</string>
-		<key>Respring clears the memory-only tweaks until the next jailbreak.</key>
-		<string>注销会撤销本次内存注入的插件，需重新越狱。</string>
-		<key>Package Manager</key>
-		<string>包管理器</string>
-		<key>RootHide Hiding</key>
-		<string>RootHide 隐藏</string>
-		<key>hits</key>
-		<string>命中</string>
-		<key>Jailbreak failed — check the log</key>
-		<string>越狱失败，请查看日志</string>
-		<key>Racing kernel allocator for r/w primitives</key>
-		<string>正在抢占内核分配器（r/w 原语）</string>
-		<key>RootHide hides every jailbreak trace from apps: a per-boot random jbrand, no files written outside the app container, and a 0-hit detection scan.</key>
-		<string>RootHide 隐藏已开启：每次开机随机 jbrand，不在 App 容器外写任何文件，常见越狱检测路径 0 命中。</string>
-		<key>RootHide hiding is off.</key>
-		<string>RootHide 隐藏已关闭。</string>
 	</dict>
 </dict>
 </plist>
