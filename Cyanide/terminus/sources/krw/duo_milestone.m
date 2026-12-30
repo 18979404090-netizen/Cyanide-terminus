@@ -1622,6 +1622,86 @@ static void RCDiscoverA13TaskSharedSlideOffset(uint64_t selfTask,
           (unsigned long long)targetTask);
 }
 
+/*
+ * iPad15,7 / 24B156: the A16 table inherits task_shared_region_slide from a
+ * 24A446 layout reference and it does not hold on this build (reads back 0).
+ * Find the field the same way the dynamic resolver does: scan the live self
+ * task for the app's own dyld shared-cache slide, prefer an offset that holds
+ * the same value in the SpringBoard task, and install it for this target.
+ */
+static void RCDiscoverIPad15_7TaskSharedSlideOffset(uint64_t selfTask,
+                                                    uint64_t targetTask,
+                                                    krw_log_block_t logger) {
+    if (KRWDuoRemoteCallCurrentTarget() !=
+            KRWDuoRemoteCallTarget24B156IPad15_7 ||
+        TerminusResolvedTaskSharedSlideOffset != 0 ||
+        !RCIsKernelPointer(selfTask) || !RCIsKernelPointer(targetTask)) {
+        return;
+    }
+    void *getpidSymbol = dlsym(RTLD_DEFAULT, "getpid");
+    intptr_t dyldSlide = 0;
+    if (!getpidSymbol || !RCDyldSlideForAddress(getpidSymbol, &dyldSlide) ||
+        dyldSlide <= 0 || (uint64_t)dyldSlide > UINT32_MAX) {
+        RCLog(logger, @"RC DUO IPAD SHARED_SLIDE scan_unavailable");
+        return;
+    }
+    const uint32_t expected = (uint32_t)dyldSlide;
+    static const uint64_t windows[][2] = {
+        {0x580, 0x700},
+        {0x300, 0x580},
+        {0x700, 0x1000},
+    };
+    const unsigned windowCount =
+        (unsigned)(sizeof(windows) / sizeof(windows[0]));
+    uint32_t fallback = 0;
+    BOOL scanStopped = NO;
+    for (unsigned window = 0;
+         window < windowCount && !scanStopped; ++window) {
+        for (uint64_t off = windows[window][0];
+             off < windows[window][1]; off += 8) {
+            uint64_t selfWord = 0, targetWord = 0;
+            NSError *scanError = nil;
+            if (!RCRead(selfTask + off, &selfWord, sizeof(selfWord),
+                        &scanError, @"iPad shared-slide self scan") ||
+                !RCRead(targetTask + off, &targetWord, sizeof(targetWord),
+                        &scanError, @"iPad shared-slide target scan")) {
+                RCLog(logger,
+                      @"RC DUO IPAD SHARED_SLIDE scan stopped at 0x%llx",
+                      (unsigned long long)off);
+                scanStopped = YES;
+                break;
+            }
+            for (unsigned shift = 0; shift <= 32; shift += 32) {
+                uint32_t selfValue = (uint32_t)(selfWord >> shift);
+                uint32_t targetValue = (uint32_t)(targetWord >> shift);
+                if (selfValue != expected && targetValue != expected) continue;
+                uint32_t hit = (uint32_t)(off + (shift / 8));
+                if (selfValue == expected && targetValue == expected) {
+                    TerminusResolvedTaskSharedSlideOffset = hit;
+                    (void)KRWDuoRemoteCallOffsetsForCurrentTarget();
+                    RCLog(logger,
+                          @"RC DUO IPAD SHARED_SLIDE offset=0x%x self=0x%x target=0x%x expected=0x%x both=1",
+                          hit, selfValue, targetValue, expected);
+                    return;
+                }
+                if (fallback == 0) fallback = hit;
+            }
+        }
+    }
+    if (fallback != 0) {
+        TerminusResolvedTaskSharedSlideOffset = fallback;
+        (void)KRWDuoRemoteCallOffsetsForCurrentTarget();
+        RCLog(logger,
+              @"RC DUO IPAD SHARED_SLIDE offset=0x%x expected=0x%x both=0",
+              fallback, expected);
+        return;
+    }
+    RCLog(logger,
+          @"RC DUO IPAD SHARED_SLIDE not_found expected=0x%x selfTask=0x%016llx targetTask=0x%016llx",
+          expected, (unsigned long long)selfTask,
+          (unsigned long long)targetTask);
+}
+
 static BOOL RCReadProcessIdentity(pid_t pid, RCDuoProcBSDInfo *identity,
                                   int *queryError) {
     if (!identity) return NO;
@@ -11791,6 +11871,7 @@ static BOOL RCRunDuoRemoteCall(BOOL runOverlay, BOOL runFiveIcon,
     selfTask = selfProc + o->proc_task;
     targetTask = targetProc + o->proc_task;
     RCDiscoverA13TaskSharedSlideOffset(selfTask, targetTask, logger);
+    RCDiscoverIPad15_7TaskSharedSlideOffset(selfTask, targetTask, logger);
     if (!RCRead32(selfTask + o->task_shared_region_slide,
                   &selfSharedCacheSlide, &operationError,
                   @"remote-call self shared-cache slide") ||

@@ -2312,6 +2312,10 @@ KRWDuoRemoteCallOffsetsForCurrentTarget(void)
             if (TerminusResolvedPidHashDescriptor) offsets.pid_hash_descriptor = TerminusResolvedPidHashDescriptor;
             if (TerminusResolvedPlatformTaskPolicy) offsets.platform_task_policy = TerminusResolvedPlatformTaskPolicy;
         });
+        if (TerminusResolvedTaskSharedSlideOffset) {
+            offsets.task_shared_region_slide =
+                TerminusResolvedTaskSharedSlideOffset;
+        }
         if (TerminusResolvedProcTaskOffset) {
             offsets.proc_task = TerminusResolvedProcTaskOffset;
         }

@@ -662,6 +662,10 @@ const KRWDuoRemoteCallOffsets *KRWDuoRemoteCallOffsetsEffective(void) {
         effective.ipc_entry_size = layout->ipc_entry_size;
         effective.ipc_port_kobject = layout->ipc_port_kobject;
     }
+    if (TerminusResolvedTaskSharedSlideOffset != 0) {
+        effective.task_shared_region_slide =
+            TerminusResolvedTaskSharedSlideOffset;
+    }
     pthread_mutex_unlock(&lock);
     return &effective;
 }
