@@ -1105,6 +1105,36 @@
 		<string>watchOS 配对限制</string>
 		<key>watchOS limit</key>
 		<string>watchOS 限制</string>
+		<key>Jailbreak</key>
+		<string>越狱</string>
+		<key>Jailbreak Again</key>
+		<string>重新越狱</string>
+		<key>Jailbreaking…</key>
+		<string>越狱中…</string>
+		<key>Not Jailbroken</key>
+		<string>未越狱</string>
+		<key>Jailbroken</key>
+		<string>已越狱</string>
+		<key>Tap the button below to start</key>
+		<string>点击下方按钮开始半越狱</string>
+		<key>Semi-jailbreak active · cleared on respring</key>
+		<string>半越狱生效中 · respring 后失效</string>
+		<key>Respring clears the memory-only tweaks until the next jailbreak.</key>
+		<string>注销会撤销本次内存注入的插件，需重新越狱。</string>
+		<key>Package Manager</key>
+		<string>包管理器</string>
+		<key>RootHide Hiding</key>
+		<string>RootHide 隐藏</string>
+		<key>hits</key>
+		<string>命中</string>
+		<key>Jailbreak failed — check the log</key>
+		<string>越狱失败，请查看日志</string>
+		<key>Racing kernel allocator for r/w primitives</key>
+		<string>正在抢占内核分配器（r/w 原语）</string>
+		<key>RootHide hides every jailbreak trace from apps: a per-boot random jbrand, no files written outside the app container, and a 0-hit detection scan.</key>
+		<string>RootHide 隐藏已开启：每次开机随机 jbrand，不在 App 容器外写任何文件，常见越狱检测路径 0 命中。</string>
+		<key>RootHide hiding is off.</key>
+		<string>RootHide 隐藏已关闭。</string>
 	</dict>
 </dict>
 </plist>

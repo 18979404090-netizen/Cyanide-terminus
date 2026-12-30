@@ -131,7 +131,7 @@ static NSString * const kSourcesLastRefreshKey = @"RepoTweaksLastRefreshTimestam
     if (existing.count == 0) return;
     // Rebuild once: presence of the Home tab means it already ran.
     for (UIViewController *vc in existing) {
-        if (CyanideStringMatchesEnglish(vc.tabBarItem.title, @"Home")) return;
+        if (CyanideStringMatchesEnglish(vc.tabBarItem.title, @"Jailbreak")) return;
     }
 
     // Reuse the storyboard-instantiated root VCs (they carry their configured
@@ -163,7 +163,7 @@ static NSString * const kSourcesLastRefreshKey = @"RepoTweaksLastRefreshTimestam
     self.sourcesNav = [self cy_tabNavWithRoot:sources title:@"Sources" symbol:@"tray.and.arrow.down.fill"];
 
     NSMutableArray<UIViewController *> *tabs = [NSMutableArray array];
-    [tabs addObject:[self cy_tabNavWithRoot:home    title:@"Home"     symbol:@"house.fill"]];
+    [tabs addObject:[self cy_tabNavWithRoot:home    title:@"Jailbreak" symbol:@"lock.open.fill"]];
     if (pkgRoot) [tabs addObject:[self cy_tabNavWithRoot:pkgRoot title:@"Packages" symbol:@"shippingbox.fill"]];
     if (repotweaks_sources_enabled()) [tabs addObject:self.sourcesNav];
     if (logRoot) [tabs addObject:[self cy_tabNavWithRoot:logRoot title:@"Log"      symbol:@"terminal"]];

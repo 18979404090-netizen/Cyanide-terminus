@@ -296,6 +296,9 @@ NSDictionary *settings_latest_changelog_entry(void);
 extern NSString * const kSettingsBatterySourceLog;
 void settings_run_actions(void);
 void settings_run_pending_actions(void);
+// One-tap "Jailbreak" from the Dopamine-style home: runs the kernel stage even
+// with no tweak enabled, then applies every enabled tweak.
+void settings_run_jailbreak(void);
 // A pending-only run limited to these enabling keys: other enabled tweaks
 // are left alone even when they aren't marked applied in this session.
 void settings_run_pending_actions_for_keys(NSSet<NSString *> *keys);

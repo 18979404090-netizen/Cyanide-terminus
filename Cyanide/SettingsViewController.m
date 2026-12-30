@@ -1440,6 +1440,11 @@ static void settings_post_actions_complete_async(BOOL success, NSString *message
 // completion (auto-retries/re-runs return before consuming, so it survives
 // into the completion that is actually posted).
 static NSString *g_settings_run_preflight_failure = nil;
+
+// One-tap "Jailbreak" from the Dopamine-style home: forces the kernel stage to
+// run even when no tweak is enabled. Set by settings_run_jailbreak(), consumed
+// once by the run that claims the run slot.
+static BOOL g_settings_force_jailbreak_stage = NO;
 static NSObject *settings_preflight_failure_lock(void)
 {
     static NSObject *lock;
@@ -10508,6 +10513,10 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
         }
         // This run owns the slot: only now does its scope become the scope.
         settings_set_run_only_keys(onlyKeys);
+        // One-tap jailbreak: this run always runs the kernel stage, even with
+        // no tweak enabled, so the Dopamine home's button really arms r/w.
+        BOOL forceJailbreakStage = g_settings_force_jailbreak_stage && !pendingOnly;
+        g_settings_force_jailbreak_stage = NO;
         if (freshRequest) g_settings_actions_auto_retry_attempt = 0;
         dispatch_sync(dispatch_get_main_queue(), ^{
             if (!g_settings_actions_idle_held) {
@@ -10613,7 +10622,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             BOOL needsSpringBoardWork = runSBTools || runSBC || runDarkTweaks || runStatBar || runNSBar || runNiceBarLite || runAxonLite || runGravityLite || runLayoutExtras || restoreLayoutExtras || runAppSwitcherGrid || runFloatingDock || runLockedPreviews || relockPreviews || runAutoClose || runThemer || runSnowBoardLite || runLiveWP || runStageStrip || runFastLockXLite || runQuickLoader || runRepoTweaks || cleanupDisabledSpringBoardTweaks || undoDarkTweaks;
             BOOL needsSpringBoard = needsSpringBoardWork || forceSpringBoardRefresh;
 
-            BOOL hasRunWork = patchSandboxExt || runPowercuff || resetPowercuff || runCarPlaySiri || needsSpringBoard || terminusSelfTest;
+            BOOL hasRunWork = patchSandboxExt || runPowercuff || resetPowercuff || runCarPlaySiri || needsSpringBoard || terminusSelfTest || forceJailbreakStage;
             BOOL skipKernelForVPhoneSpringBoardOnly =
                 cyanide_vphone_debug_build() &&
                 needsSpringBoard &&
@@ -10679,6 +10688,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
             if (cleanupDisabledSpringBoardTweaks) [enabledTweaks addObject:@"cleanup"];
             if (undoDarkTweaks) [enabledTweaks addObject:@"dark-off"];
             if (forceSpringBoardRefresh) [enabledTweaks addObject:@"springboard-refresh"];
+            if (forceJailbreakStage) [enabledTweaks addObject:@"jailbreak"];
             log_user("[PLAN] %lu stages: %s\n",
                      (unsigned long)total,
                      enabledTweaks.count ? [[enabledTweaks componentsJoinedByString:@", "] UTF8String] : "none");
@@ -11897,6 +11907,7 @@ static void settings_run_actions_internal(BOOL pendingOnly, NSSet<NSString *> *r
                 int attempt = __sync_add_and_fetch(&g_settings_actions_auto_retry_attempt, 1);
                 log_user("[RUN] Auto-retrying chain (attempt %d of %ld)…\n",
                          attempt, (long)maxRetryAttempts);
+                if (forceJailbreakStage && !pendingOnly) g_settings_force_jailbreak_stage = YES;
                 settings_run_actions_internal(pendingOnly, onlyKeys, NO);
                 return;
             }
@@ -11952,6 +11963,14 @@ void settings_run_actions(void)
 void settings_run_pending_actions(void)
 {
     settings_run_actions_internal(YES, nil, YES);
+}
+
+// One-tap "Jailbreak" from the Dopamine-style home. Always runs the kernel
+// stage (even with no tweak enabled) and applies every enabled tweak.
+void settings_run_jailbreak(void)
+{
+    g_settings_force_jailbreak_stage = YES;
+    settings_run_actions_internal(NO, nil, YES);
 }
 
 void settings_run_pending_actions_for_keys(NSSet<NSString *> *keys)
