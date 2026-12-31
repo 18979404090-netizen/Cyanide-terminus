@@ -96,6 +96,27 @@
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissKeyboard)];
     tap.cancelsTouchesInView = NO;
     [self.view addGestureRecognizer:tap];
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(keyboardFrameWillChange:)
+                                                 name:UIKeyboardWillChangeFrameNotification
+                                               object:nil];
+}
+
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+// Lift the stack above the keyboard so the write field stays visible.
+- (void)keyboardFrameWillChange:(NSNotification *)note
+{
+    CGRect end = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    CGRect local = [self.view convertRect:end fromView:nil];
+    CGFloat overlap = MAX(0.0, CGRectGetMaxY(self.view.bounds) - CGRectGetMinY(local));
+    UIEdgeInsets insets = self.additionalSafeAreaInsets;
+    insets.bottom = overlap;
+    self.additionalSafeAreaInsets = insets;
 }
 
 - (UITextField *)fieldWithPlaceholder:(NSString *)placeholder
@@ -158,7 +179,7 @@
     char *end = NULL;
     errno = 0;
     unsigned long long value = strtoull(s, &end, 16);
-    if (errno != 0 || end == s) return nil;
+    if (errno != 0 || end == s || *end != '\0') return nil;
     self.address = (uint64_t)value;
     return [NSString stringWithFormat:@"0x%016llx", value];
 }
@@ -206,25 +227,28 @@
     __weak typeof(self) weakSelf = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         uint8_t *buf = calloc(64, sizeof(uint8_t));
+        if (!buf) return;
         kreadbuf(addr, buf, 64);
+        NSMutableString *dump = [NSMutableString string];
+        for (int i = 0; i < 64; i += 16) {
+            [dump appendFormat:@"%016llx  ", (unsigned long long)(addr + (uint64_t)i)];
+            for (int j = 0; j < 16; ++j) [dump appendFormat:@"%02x ", buf[i + j]];
+            [dump appendString:@" "];
+            for (int j = 0; j < 16; ++j) {
+                uint8_t c = buf[i + j];
+                [dump appendFormat:@"%c", (c >= 0x20 && c < 0x7f) ? c : '.'];
+            }
+            [dump appendString:@"\n"];
+        }
+        BOOL ready = kexploit_krw_ready();
+        free(buf);
+        NSString *text = [dump copy];
         dispatch_async(dispatch_get_main_queue(), ^{
             typeof(self) me = weakSelf;
             if (!me) return;
-            NSMutableString *dump = [NSMutableString string];
-            for (int i = 0; i < 64; i += 16) {
-                [dump appendFormat:@"%016llx  ", (unsigned long long)(addr + (uint64_t)i)];
-                for (int j = 0; j < 16; ++j) [dump appendFormat:@"%02x ", buf[i + j]];
-                [dump appendString:@" "];
-                for (int j = 0; j < 16; ++j) {
-                    uint8_t c = buf[i + j];
-                    [dump appendFormat:@"%c", (c >= 0x20 && c < 0x7f) ? c : '.'];
-                }
-                [dump appendString:@"\n"];
-            }
-            me.outputView.attributedText = CYLabMonoString(dump, CYLabText(), 12.0);
+            me.outputView.attributedText = CYLabMonoString(text, CYLabText(), 12.0);
             me.hintLabel.text = [NSString stringWithFormat:@"0x%016llx · 64 字节 · krw %@",
-                (unsigned long long)addr, kexploit_krw_ready() ? @"ready" : @"lost"];
-            free(buf);
+                (unsigned long long)addr, ready ? @"ready" : @"lost"];
         });
     });
 }

@@ -127,9 +127,10 @@ static int cy_memorystatus_control(uint32_t command, int32_t pid, uint32_t flags
         self.statusLabel.text = CyanideLocalized(@"请输入 MB 数（> 0）");
         return;
     }
+    if (mb > INT32_MAX) mb = INT32_MAX;
     errno = 0;
-    uint32_t bytes = (uint32_t)(mb * 1024LL * 1024LL);
-    int rc = cy_memorystatus_control(CY_MEMSTATUS_CMD_SET_JETSAM_TASK_LIMIT, getpid(), bytes, NULL, 0);
+    // XNU feeds args->flags straight into the high-water mark, in MB.
+    int rc = cy_memorystatus_control(CY_MEMSTATUS_CMD_SET_JETSAM_TASK_LIMIT, getpid(), (uint32_t)mb, NULL, 0);
     int err = errno;
     self.statusLabel.text = [NSString stringWithFormat:
         @"SET_JETSAM_TASK_LIMIT(%lld MB): rc=%d errno=%d (%s)", mb, rc, err, strerror(err)];

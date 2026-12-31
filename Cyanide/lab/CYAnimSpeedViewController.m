@@ -109,15 +109,24 @@ extern NSString * const kSettingsDSDragCoefficientValue;
         self.statusLabel.text = CyanideLocalized(@"Drag coefficient is disabled — turn the switch on first.");
         return;
     }
-    if (!kexploit_krw_ready()) {
-        self.statusLabel.text = CyanideLocalized(@"KRW 未就绪 — 先在首页越狱，再回来应用。");
-        return;
-    }
-    BOOL ok = darksword_drag_coefficient_apply(value);
-    self.statusLabel.text = ok
-        ? [NSString stringWithFormat:@"已应用 %.2f× 到 SpringBoard（立即生效）", value]
-        : CyanideLocalized(@"应用失败 — 检查日志（需要 SpringBoard 会话）");
-    log_user("[LAB] drag coefficient %.2f apply %s\n", value, ok ? "ok" : "failed");
+    self.statusLabel.text = CyanideLocalized(@"Applying…");
+    __weak typeof(self) weakSelf = self;
+    // darksword_drag_coefficient_apply needs an open SpringBoard RemoteCall
+    // session; settings_springboard_tool_async opens it (and handles the
+    // kernel-access checks) the same way Settings does.
+    settings_springboard_tool_async("Animation Speed", ^BOOL{
+        return darksword_drag_coefficient_apply(value);
+    }, ^(BOOL ok, NSString *message) {
+        typeof(self) me = weakSelf;
+        if (!me) return;
+        if (ok) {
+            me.statusLabel.text = [NSString stringWithFormat:@"已应用 %.2f× 到 SpringBoard（立即生效）", value];
+        } else {
+            me.statusLabel.text = [NSString stringWithFormat:@"应用失败：%@", message ?: @"检查日志"];
+        }
+        log_user("[LAB] drag coefficient %.2f apply %s (%s)\n", value, ok ? "ok" : "failed",
+                 message.UTF8String ?: "");
+    });
 }
 
 @end

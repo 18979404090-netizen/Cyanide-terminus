@@ -197,6 +197,8 @@
 		<string>现在只应用这项调整？队列中的其他项目保持不变。</string>
 		<key>Apply to SpringBoard</key>
 		<string>应用到 SpringBoard</string>
+		<key>Applying…</key>
+		<string>正在应用…</string>
 		<key>Apps in use are left alone.</key>
 		<string>正在使用的应用会被跳过。</string>
 		<key>Arrange icons by page</key>
@@ -825,6 +827,8 @@
 		<string>正在抢占内核分配器（r/w 原语）</string>
 		<key>Re-run the tweaks applied last time.</key>
 		<string>重新执行上一次的 tweak 注入。</string>
+		<key>Re-run the tweaks applied last time. Progress is shown on the Jailbreak tab.</key>
+		<string>重新执行上一次的 tweak 注入，进度显示在「Jailbreak」页。</string>
 		<key>Read</key>
 		<string>读取</string>
 		<key>Read + write allowed (token active)</key>
@@ -883,6 +887,8 @@
 		<string>重命名</string>
 		<key>Rename Key</key>
 		<string>重命名键</string>
+		<key>Replay</key>
+		<string>重放</string>
 		<key>Replay Last Injection</key>
 		<string>重放上次注入</string>
 		<key>Repo sources</key>

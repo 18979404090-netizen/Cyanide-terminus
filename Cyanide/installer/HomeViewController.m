@@ -393,8 +393,13 @@ static NSString *homeDeviceModel(void)
     UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:rect];
     self.trackLayer.path = path.CGPath;
     self.progressLayer.path = path.CGPath;
-    self.trackLayer.frame = self.bounds;
-    self.progressLayer.frame = self.bounds;
+    // Use bounds/position (not frame): setting a frame on a rotated layer
+    // shifts it off-centre every time the view is laid out again.
+    CGPoint center = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+    for (CAShapeLayer *l in @[self.trackLayer, self.progressLayer]) {
+        l.bounds = self.bounds;
+        l.position = center;
+    }
     self.progressLayer.transform = CATransform3DMakeRotation(-M_PI_2, 0, 0, 1);
 }
 
@@ -507,12 +512,12 @@ static NSString *homeDeviceModel(void)
     // ---- Header: RootHide wordmark + version pill ----
     UILabel *title = [[UILabel alloc] init];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = @"RootHide";
+    title.text = @"Aurora";
     title.font = [UIFont systemFontOfSize:32 weight:UIFontWeightHeavy];
     title.textColor = CYLabText();
     [content addSubview:title];
 
-    UILabel *version = CYLabMakePill(@"v2.1 · AURORA", CYLabAccent());
+    UILabel *version = CYLabMakePill(@"v2.2 · AURORA", CYLabAccent());
     [version.heightAnchor constraintEqualToConstant:22].active = YES;
     [content addSubview:version];
 
@@ -893,6 +898,7 @@ static NSString *homeDeviceModel(void)
 - (void)refreshPackageManagerDetail
 {
     if (!self.packageManagerDetailLabel) return;
+    self.packageManagerDetailLabel.hidden = NO;
     self.packageManagerDetailLabel.text = homePackageManagerDisplayName();
 }
 
@@ -937,6 +943,7 @@ static NSString *homeDeviceModel(void)
 - (void)refreshRootHideDetail
 {
     if (!self.rootHideDetailLabel) return;
+    self.rootHideDetailLabel.hidden = NO;
     if (!rootHideEnabled()) {
         self.rootHideDetailLabel.text = CyanideLocalized(@"Off");
         return;
@@ -987,6 +994,19 @@ static NSString *homeDeviceModel(void)
 
 - (void)beginJailbreakRun
 {
+    [self beginRunWithStarter:^{ settings_run_jailbreak(); }];
+}
+
+// Called from the Lab tab: replays the last tweak injection while the home
+// progress UI is running, so completion refreshes the status card.
+- (void)replayLastInjection
+{
+    if (self.jailbreaking || settings_run_in_flight()) return;
+    [self beginRunWithStarter:^{ settings_rerun_last_actions(); }];
+}
+
+- (void)beginRunWithStarter:(void (^)(void))starter
+{
     self.jailbreaking = YES;
     self.fakeProgress = 0.04;
     self.progressView.hidden = NO;
@@ -1004,7 +1024,7 @@ static NSString *homeDeviceModel(void)
                                                         userInfo:nil
                                                          repeats:YES];
 
-    settings_run_jailbreak();
+    if (starter) starter();
 }
 
 - (void)progressTick
@@ -1031,7 +1051,12 @@ static NSString *homeDeviceModel(void)
 
 - (void)actionsDidComplete:(NSNotification *)note
 {
-    if (!self.jailbreaking) return;
+    if (!self.jailbreaking) {
+        // A run started elsewhere (Packages tab, Lab replay…): just re-read
+        // the real state so the status card never stays stale.
+        [self refreshStateUI];
+        return;
+    }
     self.jailbreaking = NO;
     [self.progressTimer invalidate];
     self.progressTimer = nil;

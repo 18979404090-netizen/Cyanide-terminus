@@ -127,6 +127,9 @@ static NSString *CYThermalName(NSProcessInfoThermalState state)
 @end
 
 @implementation CYMonitorHUD
+{
+    BOOL _waitingForScene;
+}
 
 + (instancetype)sharedHUD
 {
@@ -210,7 +213,17 @@ static NSString *CYThermalName(NSProcessInfoThermalState state)
         }
         if (!scene) scene = (UIWindowScene *)s;
     }
-    if (!scene) return;
+    if (!scene) {
+        // Called from application:didFinishLaunching before any scene is
+        // connected: wait for the first active scene, then try again.
+        if (_waitingForScene) return;
+        _waitingForScene = YES;
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(sceneDidActivate:)
+                                                     name:UISceneDidActivateNotification
+                                                   object:nil];
+        return;
+    }
 
     UIWindow *window = [[UIWindow alloc] initWithWindowScene:scene];
     window.windowLevel = UIWindowLevelAlert + 8;
@@ -225,11 +238,32 @@ static NSString *CYThermalName(NSProcessInfoThermalState state)
     gCYHUDWindow = window;
 }
 
+- (void)sceneDidActivate:(NSNotification *)note
+{
+    (void)note;
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self sceneDidActivate:nil]; });
+        return;
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                    name:UISceneDidActivateNotification
+                                                  object:nil];
+    _waitingForScene = NO;
+    if (!self.isEnabled || gCYHUDWindow) return;
+    [self showHUD];
+}
+
 - (void)hideHUD
 {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self hideHUD]; });
         return;
+    }
+    if (_waitingForScene) {
+        [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                        name:UISceneDidActivateNotification
+                                                      object:nil];
+        _waitingForScene = NO;
     }
     gCYHUDWindow.hidden = YES;
     gCYHUDWindow = nil;

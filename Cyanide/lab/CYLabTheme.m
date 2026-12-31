@@ -131,7 +131,7 @@ UILabel *CYLabMakePill(NSString *text, UIColor *tint)
     label.font = CYLabFont(11.0, UIFontWeightBold);
     label.textColor = tint ?: CYLabAccent();
     label.backgroundColor = [(tint ?: CYLabAccent()) colorWithAlphaComponent:0.16];
-    label.layer.cornerRadius = 10.0;
+    label.layer.cornerRadius = 11.0;
     label.layer.masksToBounds = YES;
     label.textAlignment = NSTextAlignmentCenter;
     label.translatesAutoresizingMaskIntoConstraints = NO;

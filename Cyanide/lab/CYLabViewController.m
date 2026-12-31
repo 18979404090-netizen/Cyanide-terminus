@@ -19,6 +19,7 @@
 #import "../MobileGestaltViewController.h"
 #import "../LogTextView.h"
 #import "../Localization/CyanideLanguage.h"
+#import "../installer/HomeViewController.h"
 
 @interface CYLabRow : NSObject
 @property (nonatomic, copy) NSString *title;
@@ -59,9 +60,12 @@
     [self buildSections];
 
     // Warm the "Aurora" backdrop behind the table so the inset-grouped cards
-    // sit on the same gradient as the home screen.
-    CAGradientLayer *backdrop = CYLabMakeBackdrop(self.tableView);
-    backdrop.frame = self.tableView.bounds;
+    // sit on the same gradient as the home screen. It lives in backgroundView
+    // (not the scroll view's layer) so it does not scroll away with the cells.
+    UIView *bg = [[UIView alloc] init];
+    bg.backgroundColor = CYLabBG();
+    CAGradientLayer *backdrop = CYLabMakeBackdrop(bg);
+    self.tableView.backgroundView = bg;
     self.backdropLayer = backdrop;
 }
 
@@ -184,7 +188,30 @@
             [host presentViewController:ac animated:YES completion:nil];
             return;
         }
-        settings_rerun_last_actions();
+        UIAlertController *confirm = [UIAlertController
+            alertControllerWithTitle:CyanideLocalized(@"Replay Last Injection")
+                             message:CyanideLocalized(@"Re-run the tweaks applied last time. Progress is shown on the Jailbreak tab.")
+                      preferredStyle:UIAlertControllerStyleAlert];
+        [confirm addAction:[UIAlertAction actionWithTitle:CyanideLocalized(@"Cancel")
+                                                    style:UIAlertActionStyleCancel
+                                                  handler:nil]];
+        [confirm addAction:[UIAlertAction actionWithTitle:CyanideLocalized(@"Replay")
+                                                    style:UIAlertActionStyleDefault
+                                                  handler:^(UIAlertAction *a) {
+            (void)a;
+            UITabBarController *tabs = host.tabBarController;
+            for (UIViewController *vc in tabs.viewControllers) {
+                UIViewController *root = vc;
+                if ([vc isKindOfClass:[UINavigationController class]]) {
+                    root = ((UINavigationController *)vc).viewControllers.firstObject;
+                }
+                if (![root isKindOfClass:[HomeViewController class]]) continue;
+                tabs.selectedViewController = vc;
+                [(HomeViewController *)root replayLastInjection];
+                break;
+            }
+        }]];
+        [host presentViewController:confirm animated:YES completion:nil];
     }];
 
     CYLabRow *wq = [self rowWithTitle:CyanideLocalized(@"WQ · App Group Status")
