@@ -102,29 +102,13 @@ typedef NS_ENUM(NSInteger, CYRootRow) {
 - (void)tryEscalate
 {
     if (self.working) return;
-    self.working = YES;
-    [self setStatus:@"正在尝试借用 launchd 的 ucred…"];
-
-    __weak typeof(self) weakSelf = self;
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        int rc = procmgr_escalate();
-        uid_t uid = getuid();
-        dispatch_async(dispatch_get_main_queue(), ^{
-            typeof(self) me = weakSelf;
-            if (!me) return;
-            me.working = NO;
-            NSString *status;
-            if (rc == 0 || uid == 0) {
-                status = @"提权成功：当前线程已借用 root 凭据（重启即失效）";
-            } else {
-                status = [NSString stringWithFormat:
-                    @"提权失败（rc=%d）· proc_ro 在 SPTM/iOS 18.4+ 上是只读的，ucred 写不进去（uid=%u）",
-                    rc, (unsigned)uid];
-            }
-            [me setStatus:status];
-            log_user("[LAB] escalate rc=%d uid=%u\n", rc, (unsigned)uid);
-        });
-    });
+    // SPTM: proc_ro is read-only. Writing p_ucred on the Terminus KRW triggers
+    // a kernel data abort (panic in Zone: proc_ro) and reboots the iPad, so
+    // this row is a hard no-op now.
+    log_user("[LAB] escalate refused: proc_ro is read-only on SPTM; the write "
+             "panics the device (uid=%u)\n", (unsigned)getuid());
+    [self setStatus:@"提权已禁用：SPTM 下 proc_ro 只读，强写 ucred 会触发内核 panic 并重启设备。"
+                    @"请用「Unlock Sandbox Token」或 kernel R/W（Terminus）。"];
 }
 
 - (void)deescalate
@@ -164,7 +148,7 @@ typedef NS_ENUM(NSInteger, CYRootRow) {
 {
     if (section == 1 && self.actionStatus.length) return self.actionStatus;
     if (section == 1) {
-        return CyanideLocalized(@"On SPTM devices (iOS 17+ A15+, iOS 27 A13+) proc_ro and MAC labels are read-only: the ucred write EFAULTs. The Terminus sandbox extension is the working path to /var.");
+        return CyanideLocalized(@"On SPTM devices (iOS 17+ A15+, iOS 27 A13+) proc_ro is read-only: the ucred write is disabled because on this kernel it panics the device instead of failing. The Terminus sandbox extension is the working path to /var.");
     }
     return nil;
 }
@@ -224,7 +208,7 @@ typedef NS_ENUM(NSInteger, CYRootRow) {
             break;
         case CYRootRowEscalate:
             title = CyanideLocalized(@"Try uid=0 (borrow launchd ucred)");
-            subtitle = CyanideLocalized(@"Writes proc_ro->p_ucred — expected to fail on SPTM.");
+            subtitle = CyanideLocalized(@"Disabled: proc_ro is read-only on SPTM — the write panics the device.");
             symbol = @"arrow.up.shield.fill";
             tint = CYLabWarn();
             break;

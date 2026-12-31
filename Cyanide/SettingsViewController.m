@@ -3561,13 +3561,33 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
         const bool verboseDuo = [[NSUserDefaults standardUserDefaults]
                                  boolForKey:kSettingsVerboseLoggingEnabled];
         BOOL started = NO;
-        if (verboseDuo) {
-            started = TerminusDuoGeneralSessionStartWithLogger(
-                ^(NSString *line) {
-                    if (line.length) log_user("%s\n", line.UTF8String);
-                }, &duoError);
-        } else {
-            started = TerminusDuoGeneralSessionStart(&duoError);
+        for (int attempt = 1; attempt <= 2 && !started; attempt++) {
+            duoError = nil;
+            if (verboseDuo) {
+                started = TerminusDuoGeneralSessionStartWithLogger(
+                    ^(NSString *line) {
+                        if (line.length) log_user("%s\n", line.UTF8String);
+                    }, &duoError);
+            } else {
+                started = TerminusDuoGeneralSessionStart(&duoError);
+            }
+            if (started) break;
+            log_user("[SESSION] Duo SpringBoard session failed: %s\n",
+                     duoError.UTF8String ?: "unknown");
+            // A failed session no longer eats the process's only worker; retry
+            // once on a fresh one unless the error says a retry can't help
+            // (unsupported target, reboot required, quarantined transport).
+            NSString *err = duoError ?: @"";
+            BOOL retryable = ![err containsString:@"not supported"] &&
+                             ![err containsString:@"unsupported"] &&
+                             ![err containsString:@"reboot"] &&
+                             ![err containsString:@"Close Cyanide"];
+            if (attempt == 1 && retryable && !g_app_in_background) {
+                log_user("[SESSION] Retrying the Duo SpringBoard session once...\n");
+                usleep(1500000);
+            } else {
+                break;
+            }
         }
         if (started) {
             g_springboard_rc_ready = 1;
@@ -3578,8 +3598,6 @@ static BOOL settings_ensure_springboard_remote_call_locked(void)
                      remote_call_current_pid());
             return YES;
         }
-        log_user("[SESSION] Duo SpringBoard session failed: %s\n",
-                 duoError.UTF8String ?: "unknown");
         return NO;
     }
 

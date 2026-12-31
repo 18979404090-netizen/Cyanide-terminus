@@ -78,6 +78,7 @@ struct pm_rusage_v0 {
 #include "../kexploit/xpaci.h"
 #include "../kexploit/offsets.h"
 #include "../kexploit/ksafe.h"
+#include "../kexploit/terminus_backend.h"
 #import "../kexploit/kexploit_opa334.h"
 #import "../kpf/patchfinder.h"
 
@@ -1152,6 +1153,11 @@ static uint64_t g_pm_ucred_slot = 0;      // &(self proc_ro).p_ucred
 int procmgr_escalate(void) {
     if (getuid() == 0 && geteuid() == 0) return 0;   // already root
     if (!kexploit_krw_ready()) return -1;
+    // SPTM / iOS 27: proc_ro is read-only. On the Terminus KRW this write is
+    // NOT fail-safe — the kernel data-aborts on the write-protected proc_ro
+    // zone (panic "Zone: proc_ro") and the device reboots. Fail closed and
+    // never attempt the write there.
+    if (terminus_backend_is_active()) return -7;
 
     uint64_t self = proc_self();
     uint64_t launchd = proc_find(1);
@@ -1182,7 +1188,8 @@ int procmgr_escalate(void) {
 }
 
 void procmgr_deescalate(void) {
-    if (g_pm_saved_cred && g_pm_ucred_slot && kexploit_krw_ready()) {
+    if (g_pm_saved_cred && g_pm_ucred_slot && kexploit_krw_ready() &&
+        !terminus_backend_is_active()) {
         kwrite64(g_pm_ucred_slot, g_pm_saved_cred);
         printf("[PROCMGR] de-escalated (restored ucred 0x%llx)\n", g_pm_saved_cred);
     }
