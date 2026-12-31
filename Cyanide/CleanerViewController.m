@@ -1847,8 +1847,10 @@ static void cleaner_widen_crash_dirs_rec(NSString *dirPath, NSUInteger depth,
     if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) return;
 
     mode_t origPerm = st.st_mode & 07777;
-    mode_t targetPerm = (origPerm | 0777) & ~S_ISVTX;
-    if (targetPerm != origPerm) {
+    // vnode_apfs_chmod writes the raw inode mode and refuses a typeless one,
+    // so keep S_IFDIR from st.st_mode while widening the permissions.
+    mode_t targetPerm = (st.st_mode | 0777) & ~S_ISVTX;
+    if ((targetPerm & 07777) != origPerm) {
         [saved addObject:[@{
             @"path": dirPath, @"mode": @((unsigned int)st.st_mode),
             @"ino": @(st.st_ino), @"dev": @(st.st_dev),

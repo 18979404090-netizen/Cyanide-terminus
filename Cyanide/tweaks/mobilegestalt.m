@@ -567,8 +567,11 @@ static bool mg_mode_is(const char *path, mode_t mode)
 
 static bool mg_restore_dir_mode(const char *dir, mode_t mode)
 {
-    (void)vnode_apfs_chmod(dir, mode);
-    if (!mg_mode_is(dir, mode)) {
+    // vnode_apfs_chmod writes the raw mode into the APFS inode and refuses a
+    // typeless value, so the recorded permissions-only mode needs S_IFDIR.
+    mode_t typed = S_IFDIR | (mode & 07777);
+    (void)vnode_apfs_chmod(dir, typed);
+    if (!mg_mode_is(dir, typed)) {
         printf("[MG] restoring folder mode %o failed; retried next time\n", mode & 07777);
         return false;
     }
@@ -764,8 +767,11 @@ static bool mg_write_file_in_place_unchecked(NSData *data, NSData *original)
 // protection class or owner.
 static bool mg_restore_file_mode(const char *path, mode_t mode)
 {
-    if (!mg_mode_is(path, mode)) (void)vnode_apfs_chmod(path, mode);
-    if (!mg_mode_is(path, mode)) {
+    // The cache is always a regular file; vnode_apfs_chmod refuses a
+    // permissions-only mode, so put S_IFREG back before the kernel write.
+    mode_t typed = S_IFREG | (mode & 07777);
+    if (!mg_mode_is(path, typed)) (void)vnode_apfs_chmod(path, typed);
+    if (!mg_mode_is(path, typed)) {
         printf("[MG] restoring the cache's mode %o failed; retried next time\n", mode & 07777);
         return false;
     }
@@ -809,9 +815,10 @@ static bool mg_write_file_in_place(NSData *data, NSData *original)
         printf("[MG] cache reports mode 0; refusing to widen it\n");
         return false;
     }
-    mode_t writable = mode | S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
+    mode_t writable = S_IFREG | (st.st_mode & S_IFMT) | mode |
+                      S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH;
     printf("[MG] cache uid=%u gid=%u mode=%o is not writable; widening to %o for the write\n",
-           st.st_uid, st.st_gid, mode, writable);
+           st.st_uid, st.st_gid, mode, writable & 07777);
 
     [NSUserDefaults.standardUserDefaults setObject:@(mode) forKey:kMGFileRestoreDefaultsKey];
     (void)vnode_apfs_chmod(path, writable);

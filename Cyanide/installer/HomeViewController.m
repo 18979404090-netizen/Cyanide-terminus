@@ -517,7 +517,7 @@ static NSString *homeDeviceModel(void)
     title.textColor = CYLabText();
     [content addSubview:title];
 
-    UILabel *version = CYLabMakePill(@"v2.2 · AURORA", CYLabAccent());
+    UILabel *version = CYLabMakePill(@"v2.2.1 · AURORA", CYLabAccent());
     [version.heightAnchor constraintEqualToConstant:22].active = YES;
     [content addSubview:version];
 

@@ -42,8 +42,11 @@ static bool sup_mode_is(const char *path, mode_t mode)
 static bool sup_restore_dir_mode(mode_t mode)
 {
     const char *dir = kSupDir.fileSystemRepresentation;
-    (void)vnode_apfs_chmod(dir, mode);
-    if (!sup_mode_is(dir, mode)) {
+    // vnode_apfs_chmod writes the raw mode into the APFS inode and refuses a
+    // typeless value; restored records may be permissions-only, so add S_IFDIR.
+    mode_t typed = S_IFDIR | (mode & 07777);
+    (void)vnode_apfs_chmod(dir, typed);
+    if (!sup_mode_is(dir, typed)) {
         printf("[SUPERVISION] restoring folder mode %o failed; retried next time\n", mode & 07777);
         return false;
     }
@@ -147,7 +150,7 @@ static bool sup_write_plist_inplace(NSDictionary *plist, NSString *path,
     if (fd < 0) {
         struct stat st = {0};
         mode_t origMode = 0;
-        if (stat(p, &st) == 0) origMode = st.st_mode & 07777;
+        if (stat(p, &st) == 0) origMode = st.st_mode;
         modeWidened = (origMode != 0);
         if (modeWidened) (void)vnode_apfs_chmod(p, origMode | S_IROTH | S_IWOTH | S_IWUSR);
         fd = open(p, O_WRONLY);
@@ -171,7 +174,7 @@ static bool sup_write_plist_inplace(NSDictionary *plist, NSString *path,
     {
         struct stat st = {0};
         if (stat(p, &st) == 0 && (st.st_mode & 07777) != finalMode)
-            (void)vnode_apfs_chmod(p, finalMode);
+            (void)vnode_apfs_chmod(p, S_IFREG | finalMode);
         if (stat(p, &st) == 0 && (st.st_uid != finalUid || st.st_gid != finalGid))
             (void)vnode_apfs_chown(p, finalUid, finalGid);
     }
@@ -219,8 +222,8 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
 
     bool widened = false;
     if (access(dir, W_OK | X_OK) != 0) {
-        mode_t writable = (dirStat.st_mode | S_IWOTH | S_IXOTH) & 07777;
-        [NSUserDefaults.standardUserDefaults setObject:@(dirStat.st_mode & 07777) forKey:kSupDirRestoreDefaultsKey];
+        mode_t writable = dirStat.st_mode | S_IWOTH | S_IXOTH;
+        [NSUserDefaults.standardUserDefaults setObject:@(dirStat.st_mode) forKey:kSupDirRestoreDefaultsKey];
         (void)vnode_apfs_chmod(dir, writable);
         if (!sup_mode_is(dir, writable)) {
             printf("[SUPERVISION] widening the folder failed\n");
@@ -267,7 +270,7 @@ static bool sup_write_plist(NSDictionary *plist, NSPropertyListFormat format)
         }
         if (!sup_mode_is(temp.fileSystemRepresentation, finalMode) &&
             chmod(temp.fileSystemRepresentation, finalMode) != 0 &&
-            vnode_apfs_chmod(temp.fileSystemRepresentation, finalMode) != 0 &&
+            vnode_apfs_chmod(temp.fileSystemRepresentation, S_IFREG | finalMode) != 0 &&
             !sup_mode_is(temp.fileSystemRepresentation, finalMode)) {
             struct stat now = {0};
             stat(temp.fileSystemRepresentation, &now);
