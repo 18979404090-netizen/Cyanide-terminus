@@ -11,6 +11,7 @@
 #import "../LogTextView.h"
 #import "PackageQueue.h"
 #import "HomeViewController.h"
+#import "../lab/CYLabViewController.h"
 #import "SourcesViewController.h"
 #import "CYIconBadge.h"
 #import "../SettingsViewController.h"
@@ -164,6 +165,8 @@ static NSString * const kSourcesLastRefreshKey = @"RepoTweaksLastRefreshTimestam
 
     NSMutableArray<UIViewController *> *tabs = [NSMutableArray array];
     [tabs addObject:[self cy_tabNavWithRoot:home    title:@"Jailbreak" symbol:@"lock.open.fill"]];
+    CYLabViewController *lab = [[CYLabViewController alloc] init];
+    [tabs addObject:[self cy_tabNavWithRoot:lab title:@"Lab" symbol:@"flask.fill"]];
     if (pkgRoot) [tabs addObject:[self cy_tabNavWithRoot:pkgRoot title:@"Packages" symbol:@"shippingbox.fill"]];
     if (repotweaks_sources_enabled()) [tabs addObject:self.sourcesNav];
     if (logRoot) [tabs addObject:[self cy_tabNavWithRoot:logRoot title:@"Log"      symbol:@"terminal"]];

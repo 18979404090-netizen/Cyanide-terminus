@@ -7,6 +7,7 @@
 #import "../Localization/CyanideLanguage.h"
 #import "../SettingsViewController.h"
 #import "../LogTextView.h"
+#import "../lab/CYLabTheme.h"
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 #import <stdlib.h>
@@ -155,22 +156,13 @@ static NSString *homeDeviceModel(void)
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.03 green:0.25 blue:0.24 alpha:1.0];
-
-    _chooserBG = [CAGradientLayer layer];
-    _chooserBG.colors = @[
-        (id)[UIColor colorWithRed:0.19 green:0.68 blue:0.56 alpha:1.0].CGColor,
-        (id)[UIColor colorWithRed:0.05 green:0.45 blue:0.43 alpha:1.0].CGColor,
-        (id)[UIColor colorWithRed:0.02 green:0.20 blue:0.24 alpha:1.0].CGColor,
-    ];
-    _chooserBG.startPoint = CGPointMake(0.0, 0.0);
-    _chooserBG.endPoint = CGPointMake(1.0, 1.0);
-    [self.view.layer insertSublayer:_chooserBG atIndex:0];
+    self.view.backgroundColor = CYLabBG();
+    _chooserBG = CYLabMakeBackdrop(self.view);
 
     UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
     close.translatesAutoresizingMaskIntoConstraints = NO;
     [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];
-    close.tintColor = [UIColor colorWithWhite:1.0 alpha:0.7];
+    close.tintColor = CYLabDim();
     [close addTarget:self action:@selector(closeTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:close];
 
@@ -178,7 +170,7 @@ static NSString *homeDeviceModel(void)
     title.translatesAutoresizingMaskIntoConstraints = NO;
     title.text = CyanideLocalized(@"Choose a Package Manager");
     title.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
-    title.textColor = UIColor.whiteColor;
+    title.textColor = CYLabText();
     title.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:title];
 
@@ -199,7 +191,7 @@ static NSString *homeDeviceModel(void)
     hint.translatesAutoresizingMaskIntoConstraints = NO;
     hint.text = CyanideLocalized(@"If you don't know which one to pick, choose Sileo");
     hint.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
-    hint.textColor = [UIColor colorWithWhite:1.0 alpha:0.72];
+    hint.textColor = CYLabDim();
     hint.numberOfLines = 0;
     hint.textAlignment = NSTextAlignmentCenter;
     [self.view addSubview:hint];
@@ -209,13 +201,11 @@ static NSString *homeDeviceModel(void)
     [_continueButton setTitle:[NSString stringWithFormat:@"→ %@", CyanideLocalized(@"Continue")]
                      forState:UIControlStateNormal];
     _continueButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    [_continueButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    [_continueButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.5] forState:UIControlStateDisabled];
-    _continueButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
+    [_continueButton setTitleColor:CYLabBG() forState:UIControlStateNormal];
+    [_continueButton setTitleColor:[CYLabBG() colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
+    _continueButton.backgroundColor = CYLabAccent();
     _continueButton.layer.cornerRadius = 14.0;
     _continueButton.layer.cornerCurve = kCACornerCurveContinuous;
-    _continueButton.layer.borderWidth = 1.0;
-    _continueButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
     _continueButton.enabled = NO;
     _continueButton.alpha = 0.55;
     [_continueButton addTarget:self action:@selector(continueTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -347,9 +337,82 @@ static NSString *homeDeviceModel(void)
 
 @end
 
+
+#pragma mark - Status ring (v10)
+
+@interface RHRingView : UIView
+@property (nonatomic, strong) CAShapeLayer *trackLayer;
+@property (nonatomic, strong) CAShapeLayer *progressLayer;
+@property (nonatomic, strong) UILabel *label;
+- (void)setProgress:(CGFloat)progress text:(NSString *)text;
+@end
+
+@implementation RHRingView
+
+- (instancetype)initWithFrame:(CGRect)frame
+{
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.backgroundColor = [UIColor clearColor];
+        self.userInteractionEnabled = NO;
+
+        self.trackLayer = [CAShapeLayer layer];
+        self.trackLayer.fillColor = [UIColor clearColor].CGColor;
+        self.trackLayer.strokeColor = [UIColor colorWithWhite:1.0 alpha:0.14].CGColor;
+        self.trackLayer.lineWidth = 5.0;
+        [self.layer addSublayer:self.trackLayer];
+
+        self.progressLayer = [CAShapeLayer layer];
+        self.progressLayer.fillColor = [UIColor clearColor].CGColor;
+        self.progressLayer.strokeColor = CYLabAccent().CGColor;
+        self.progressLayer.lineWidth = 5.0;
+        self.progressLayer.lineCap = kCALineCapRound;
+        self.progressLayer.strokeEnd = 0.0;
+        [self.layer addSublayer:self.progressLayer];
+
+        self.label = [[UILabel alloc] initWithFrame:CGRectZero];
+        self.label.translatesAutoresizingMaskIntoConstraints = NO;
+        self.label.font = [UIFont monospacedDigitSystemFontOfSize:11 weight:UIFontWeightBold];
+        self.label.textColor = CYLabText();
+        self.label.textAlignment = NSTextAlignmentCenter;
+        self.label.text = @"0%";
+        [self addSubview:self.label];
+        [NSLayoutConstraint activateConstraints:@[
+            [self.label.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+            [self.label.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        ]];
+    }
+    return self;
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    CGFloat inset = 3.0;
+    CGRect rect = CGRectInset(self.bounds, inset, inset);
+    UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:rect];
+    self.trackLayer.path = path.CGPath;
+    self.progressLayer.path = path.CGPath;
+    self.trackLayer.frame = self.bounds;
+    self.progressLayer.frame = self.bounds;
+    self.progressLayer.transform = CATransform3DMakeRotation(-M_PI_2, 0, 0, 1);
+}
+
+- (void)setProgress:(CGFloat)progress text:(NSString *)text
+{
+    if (progress < 0) progress = 0;
+    if (progress > 1) progress = 1;
+    self.progressLayer.strokeEnd = progress;
+    self.label.text = text;
+    self.progressLayer.strokeColor = (progress >= 1.0 ? CYLabGood() : CYLabAccent()).CGColor;
+}
+
+@end
+
 @interface HomeViewController ()
 @property (nonatomic, strong) CAGradientLayer *bgLayer;
 @property (nonatomic, strong) UILabel *statusLabel;
+@property (nonatomic, strong) RHRingView *ringView;
 @property (nonatomic, strong) UILabel *detailLabel;
 @property (nonatomic, strong) UIProgressView *progressView;
 @property (nonatomic, strong) LogTextView *logView;
@@ -368,17 +431,8 @@ static NSString *homeDeviceModel(void)
 - (void)viewDidLoad
 {
     [super viewDidLoad];
-    self.view.backgroundColor = [UIColor colorWithRed:0.03 green:0.25 blue:0.24 alpha:1.0];
-
-    self.bgLayer = [CAGradientLayer layer];
-    self.bgLayer.colors = @[
-        (id)[UIColor colorWithRed:0.19 green:0.68 blue:0.56 alpha:1.0].CGColor,
-        (id)[UIColor colorWithRed:0.05 green:0.45 blue:0.43 alpha:1.0].CGColor,
-        (id)[UIColor colorWithRed:0.02 green:0.20 blue:0.24 alpha:1.0].CGColor,
-    ];
-    self.bgLayer.startPoint = CGPointMake(0.0, 0.0);
-    self.bgLayer.endPoint = CGPointMake(1.0, 1.0);
-    [self.view.layer insertSublayer:self.bgLayer atIndex:0];
+    self.view.backgroundColor = CYLabBG();
+    self.bgLayer = CYLabMakeBackdrop(self.view);
 
     [self buildUI];
 
@@ -438,130 +492,151 @@ static NSString *homeDeviceModel(void)
     [self.view addSubview:content];
 
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
-    NSLayoutConstraint *fill = [content.widthAnchor constraintEqualToAnchor:safe.widthAnchor constant:-44];
+    NSLayoutConstraint *fill = [content.widthAnchor constraintEqualToAnchor:safe.widthAnchor constant:-40];
     fill.priority = 750;
     [NSLayoutConstraint activateConstraints:@[
-        [content.topAnchor constraintEqualToAnchor:safe.topAnchor constant:6],
+        [content.topAnchor constraintEqualToAnchor:safe.topAnchor constant:4],
         [content.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-10],
         [content.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
-        [content.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:22],
-        [content.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-22],
+        [content.leadingAnchor constraintGreaterThanOrEqualToAnchor:safe.leadingAnchor constant:20],
+        [content.trailingAnchor constraintLessThanOrEqualToAnchor:safe.trailingAnchor constant:-20],
         [content.widthAnchor constraintLessThanOrEqualToConstant:620],
         fill,
     ]];
 
-    // Product title + device line (Dopamine style).
+    // ---- Header: RootHide wordmark + version pill ----
     UILabel *title = [[UILabel alloc] init];
     title.translatesAutoresizingMaskIntoConstraints = NO;
-    title.text = @"Dopamine";
-    title.font = [UIFont systemFontOfSize:40 weight:UIFontWeightBold];
-    title.textColor = UIColor.whiteColor;
+    title.text = @"RootHide";
+    title.font = [UIFont systemFontOfSize:32 weight:UIFontWeightHeavy];
+    title.textColor = CYLabText();
     [content addSubview:title];
+
+    UILabel *version = CYLabMakePill(@"v2.1 · AURORA", CYLabAccent());
+    [version.heightAnchor constraintEqualToConstant:22].active = YES;
+    [content addSubview:version];
 
     UILabel *subtitle = [[UILabel alloc] init];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
-    subtitle.text = [NSString stringWithFormat:@"iOS %@ · %@ · RootHide · Sileo",
-                     UIDevice.currentDevice.systemVersion, homeDeviceModel()];
+    subtitle.text = [NSString stringWithFormat:@"%@ · iPadOS %@ · Terminus KRW",
+        homeDeviceModel(), UIDevice.currentDevice.systemVersion];
     subtitle.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
-    subtitle.textColor = [UIColor colorWithWhite:1.0 alpha:0.75];
+    subtitle.textColor = CYLabDim();
     subtitle.numberOfLines = 0;
     [content addSubview:subtitle];
 
-    // Shortcut card.
-    UIView *card = [[UIView alloc] init];
-    card.translatesAutoresizingMaskIntoConstraints = NO;
-    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.13];
-    card.layer.cornerRadius = 16.0;
-    card.layer.cornerCurve = kCACornerCurveContinuous;
-    card.clipsToBounds = YES;
-    [content addSubview:card];
+    // ---- Hero card: state + ring ----
+    UIView *hero = [[UIView alloc] init];
+    hero.translatesAutoresizingMaskIntoConstraints = NO;
+    hero.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    hero.layer.cornerRadius = 20.0;
+    hero.layer.cornerCurve = kCACornerCurveContinuous;
+    hero.layer.borderColor = CYLabStroke().CGColor;
+    hero.layer.borderWidth = 1.0;
+    [content addSubview:hero];
 
-    UIStackView *rows = [[UIStackView alloc] init];
-    rows.translatesAutoresizingMaskIntoConstraints = NO;
-    rows.axis = UILayoutConstraintAxisVertical;
-    rows.alignment = UIStackViewAlignmentFill;
-    [card addSubview:rows];
-    [NSLayoutConstraint activateConstraints:@[
-        [rows.topAnchor constraintEqualToAnchor:card.topAnchor constant:4],
-        [rows.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-4],
-        [rows.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
-        [rows.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
-    ]];
-
-    [rows addArrangedSubview:[self rowWithSymbol:@"gearshape.fill"
-                                            title:CyanideLocalized(@"Settings")
-                                           detail:NULL
-                                           action:@selector(openSettingsTab)
-                                           isLast:NO]];
-    [rows addArrangedSubview:[self rowWithSymbol:@"arrow.clockwise"
-                                            title:CyanideLocalized(@"Respring")
-                                           detail:NULL
-                                           action:@selector(respringTapped)
-                                           isLast:NO]];
-    UIControl *pkgRow = [self rowWithSymbol:@"shippingbox.fill"
-                                      title:CyanideLocalized(@"Package Manager")
-                                     detail:homePackageManagerDisplayName()
-                                     action:@selector(openPackagesTab)
-                                     isLast:NO];
-    [rows addArrangedSubview:pkgRow];
-    self.packageManagerDetailLabel = [self detailLabelOfRow:pkgRow];
-    [rows addArrangedSubview:[self rowWithSymbol:@"terminal.fill"
-                                            title:CyanideLocalized(@"Log")
-                                           detail:NULL
-                                           action:@selector(openLogTab)
-                                           isLast:NO]];
-    UIControl *rootHideRow = [self rowWithSymbol:@"eye.slash.fill"
-                                           title:CyanideLocalized(@"RootHide Hiding")
-                                          detail:NULL
-                                          action:@selector(rootHideTapped)
-                                          isLast:YES];
-    [rows addArrangedSubview:rootHideRow];
-    self.rootHideDetailLabel = [self detailLabelOfRow:rootHideRow];
+    self.ringView = [[RHRingView alloc] initWithFrame:CGRectZero];
+    self.ringView.translatesAutoresizingMaskIntoConstraints = NO;
+    [hero addSubview:self.ringView];
 
     self.statusLabel = [[UILabel alloc] init];
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.statusLabel.font = [UIFont systemFontOfSize:24 weight:UIFontWeightBold];
-    self.statusLabel.textColor = UIColor.whiteColor;
+    self.statusLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightBold];
+    self.statusLabel.textColor = CYLabText();
     self.statusLabel.text = CyanideLocalized(@"Not Jailbroken");
-    [content addSubview:self.statusLabel];
+    self.statusLabel.adjustsFontSizeToFitWidth = YES;
+    self.statusLabel.minimumScaleFactor = 0.7;
+    [hero addSubview:self.statusLabel];
 
     self.detailLabel = [[UILabel alloc] init];
     self.detailLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.detailLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightRegular];
-    self.detailLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.78];
+    self.detailLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightRegular];
+    self.detailLabel.textColor = CYLabDim();
     self.detailLabel.numberOfLines = 2;
     self.detailLabel.text = CyanideLocalized(@"Tap the button below to start");
-    [content addSubview:self.detailLabel];
+    [hero addSubview:self.detailLabel];
 
     self.progressView = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
     self.progressView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.progressView.progressTintColor = UIColor.whiteColor;
-    self.progressView.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.22];
+    self.progressView.progressTintColor = CYLabAccent();
+    self.progressView.trackTintColor = [UIColor colorWithWhite:1.0 alpha:0.12];
     self.progressView.hidden = YES;
-    [content addSubview:self.progressView];
+    [hero addSubview:self.progressView];
 
+    // ---- Quick tiles (2 columns x 3) ----
+    UILabel *packagesDetail = nil;
+    UIControl *respringTile = [self tileWithSymbol:@"arrow.clockwise"
+                                              title:CyanideLocalized(@"Respring")
+                                             detail:nil
+                                             action:@selector(respringTapped)
+                                          detailOut:NULL];
+    UIControl *labTile = [self tileWithSymbol:@"flask.fill"
+                                        title:CyanideLocalized(@"Lab")
+                                       detail:nil
+                                       action:@selector(openLabTab)
+                                    detailOut:NULL];
+    UIControl *pkgTile = [self tileWithSymbol:@"shippingbox.fill"
+                                        title:CyanideLocalized(@"Packages")
+                                       detail:homePackageManagerDisplayName()
+                                       action:@selector(openPackagesTab)
+                                    detailOut:&packagesDetail];
+    UIControl *logTile = [self tileWithSymbol:@"terminal.fill"
+                                        title:CyanideLocalized(@"Log")
+                                       detail:nil
+                                       action:@selector(openLogTab)
+                                    detailOut:NULL];
+    UIControl *setTile = [self tileWithSymbol:@"gearshape.fill"
+                                        title:CyanideLocalized(@"Settings")
+                                       detail:nil
+                                       action:@selector(openSettingsTab)
+                                    detailOut:NULL];
+    UILabel *hideDetail = nil;
+    UIControl *hideTile = [self tileWithSymbol:@"eye.slash.fill"
+                                         title:CyanideLocalized(@"RootHide")
+                                        detail:@""
+                                        action:@selector(rootHideTapped)
+                                     detailOut:&hideDetail];
+    self.rootHideDetailLabel = hideDetail;
+    self.packageManagerDetailLabel = packagesDetail;
+
+    UIStackView *rowA = [[UIStackView alloc] initWithArrangedSubviews:@[respringTile, labTile]];
+    UIStackView *rowB = [[UIStackView alloc] initWithArrangedSubviews:@[pkgTile, logTile]];
+    UIStackView *rowC = [[UIStackView alloc] initWithArrangedSubviews:@[setTile, hideTile]];
+    for (UIStackView *row in @[rowA, rowB, rowC]) {
+        row.axis = UILayoutConstraintAxisHorizontal;
+        row.spacing = 10.0;
+        row.distribution = UIStackViewDistributionFillEqually;
+    }
+    UIStackView *grid = [[UIStackView alloc] initWithArrangedSubviews:@[rowA, rowB, rowC]];
+    grid.translatesAutoresizingMaskIntoConstraints = NO;
+    grid.axis = UILayoutConstraintAxisVertical;
+    grid.spacing = 10.0;
+    [content addSubview:grid];
+
+    // ---- Console ----
     self.logView = [[LogTextView alloc] initWithFrame:CGRectZero];
     self.logView.translatesAutoresizingMaskIntoConstraints = NO;
     self.logView.font = [UIFont monospacedSystemFontOfSize:10.5 weight:UIFontWeightRegular];
-    self.logView.backgroundColor = [UIColor colorWithRed:0.02 green:0.06 blue:0.08 alpha:0.55];
-    self.logView.textColor = [UIColor colorWithWhite:0.9 alpha:1.0];
+    self.logView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.045];
+    self.logView.textColor = CYLabText();
     self.logView.textContainerInset = UIEdgeInsetsMake(10, 10, 10, 10);
-    self.logView.layer.cornerRadius = 12.0;
+    self.logView.layer.cornerRadius = 14.0;
     self.logView.layer.cornerCurve = kCACornerCurveContinuous;
+    self.logView.layer.borderColor = CYLabStroke().CGColor;
+    self.logView.layer.borderWidth = 1.0;
     self.logView.clipsToBounds = YES;
     [content addSubview:self.logView];
 
+    // ---- Primary button ----
     self.jailbreakButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.jailbreakButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.jailbreakButton setTitle:CyanideLocalized(@"Jailbreak") forState:UIControlStateNormal];
-    self.jailbreakButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    [self.jailbreakButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-    [self.jailbreakButton setTitleColor:[UIColor colorWithWhite:1.0 alpha:0.55] forState:UIControlStateDisabled];
-    self.jailbreakButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
-    self.jailbreakButton.layer.cornerRadius = 14.0;
+    self.jailbreakButton.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    [self.jailbreakButton setTitleColor:CYLabBG() forState:UIControlStateNormal];
+    [self.jailbreakButton setTitleColor:[CYLabBG() colorWithAlphaComponent:0.5] forState:UIControlStateDisabled];
+    self.jailbreakButton.backgroundColor = CYLabAccent();
+    self.jailbreakButton.layer.cornerRadius = 16.0;
     self.jailbreakButton.layer.cornerCurve = kCACornerCurveContinuous;
-    self.jailbreakButton.layer.borderWidth = 1.0;
-    self.jailbreakButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
     [self.jailbreakButton addTarget:self
                              action:@selector(jailbreakTapped)
                    forControlEvents:UIControlEventTouchUpInside];
@@ -570,29 +645,43 @@ static NSString *homeDeviceModel(void)
     [NSLayoutConstraint activateConstraints:@[
         [title.topAnchor constraintEqualToAnchor:content.topAnchor],
         [title.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [title.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
 
-        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:2],
+        [version.centerYAnchor constraintEqualToAnchor:title.centerYAnchor],
+        [version.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:0],
         [subtitle.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
         [subtitle.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
 
-        [card.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:18],
-        [card.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [card.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [hero.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:14],
+        [hero.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [hero.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
 
-        [self.statusLabel.topAnchor constraintEqualToAnchor:card.bottomAnchor constant:16],
-        [self.statusLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [self.statusLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.ringView.topAnchor constraintEqualToAnchor:hero.topAnchor constant:16],
+        [self.ringView.trailingAnchor constraintEqualToAnchor:hero.trailingAnchor constant:-16],
+        [self.ringView.widthAnchor constraintEqualToConstant:62],
+        [self.ringView.heightAnchor constraintEqualToConstant:62],
+        [self.ringView.bottomAnchor constraintLessThanOrEqualToAnchor:hero.bottomAnchor constant:-16],
 
-        [self.detailLabel.topAnchor constraintEqualToAnchor:self.statusLabel.bottomAnchor constant:3],
-        [self.detailLabel.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [self.detailLabel.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.statusLabel.topAnchor constraintEqualToAnchor:hero.topAnchor constant:16],
+        [self.statusLabel.leadingAnchor constraintEqualToAnchor:hero.leadingAnchor constant:16],
+        [self.statusLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.ringView.leadingAnchor constant:-10],
 
-        [self.progressView.topAnchor constraintEqualToAnchor:self.detailLabel.bottomAnchor constant:8],
-        [self.progressView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
-        [self.progressView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+        [self.detailLabel.topAnchor constraintEqualToAnchor:self.statusLabel.bottomAnchor constant:2],
+        [self.detailLabel.leadingAnchor constraintEqualToAnchor:hero.leadingAnchor constant:16],
+        [self.detailLabel.trailingAnchor constraintLessThanOrEqualToAnchor:self.ringView.leadingAnchor constant:-10],
 
-        [self.logView.topAnchor constraintEqualToAnchor:self.progressView.bottomAnchor constant:10],
+        [self.progressView.topAnchor constraintEqualToAnchor:self.detailLabel.bottomAnchor constant:12],
+        [self.progressView.leadingAnchor constraintEqualToAnchor:hero.leadingAnchor constant:16],
+        [self.progressView.trailingAnchor constraintEqualToAnchor:self.ringView.leadingAnchor constant:-12],
+        [self.progressView.bottomAnchor constraintEqualToAnchor:hero.bottomAnchor constant:-16],
+        [hero.heightAnchor constraintGreaterThanOrEqualToConstant:94],
+
+        [grid.topAnchor constraintEqualToAnchor:hero.bottomAnchor constant:10],
+        [grid.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
+        [grid.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+
+        [self.logView.topAnchor constraintEqualToAnchor:grid.bottomAnchor constant:10],
         [self.logView.leadingAnchor constraintEqualToAnchor:content.leadingAnchor],
         [self.logView.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
         [self.logView.bottomAnchor constraintEqualToAnchor:self.jailbreakButton.topAnchor constant:-12],
@@ -611,6 +700,63 @@ static NSString *homeDeviceModel(void)
 
     [self refreshRootHideDetail];
     [self refreshPackageManagerDetail];
+}
+
+- (UIControl *)tileWithSymbol:(NSString *)symbol
+                         title:(NSString *)title
+                        detail:(nullable NSString *)detailText
+                        action:(SEL)action
+                     detailOut:(UILabel * __strong *)detailOut
+{
+    UIControl *tile = [[UIControl alloc] init];
+    tile.translatesAutoresizingMaskIntoConstraints = NO;
+    tile.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
+    tile.layer.cornerRadius = 16.0;
+    tile.layer.cornerCurve = kCACornerCurveContinuous;
+    tile.layer.borderColor = CYLabStroke().CGColor;
+    tile.layer.borderWidth = 1.0;
+
+    UIImageSymbolConfiguration *cfg =
+        [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold];
+    UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:cfg]];
+    icon.tintColor = CYLabAccent();
+    icon.contentMode = UIViewContentModeScaleAspectFit;
+    [icon.widthAnchor constraintEqualToConstant:22].active = YES;
+    [icon.heightAnchor constraintEqualToConstant:22].active = YES;
+
+    UILabel *label = [[UILabel alloc] init];
+    label.text = title;
+    label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
+    label.textColor = CYLabText();
+    label.textAlignment = NSTextAlignmentCenter;
+
+    UILabel *detail = [[UILabel alloc] init];
+    detail.text = detailText;
+    detail.font = [UIFont systemFontOfSize:9.5 weight:UIFontWeightMedium];
+    detail.textColor = CYLabDim();
+    detail.textAlignment = NSTextAlignmentCenter;
+    detail.hidden = (detailText.length == 0);
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, label, detail]];
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.alignment = UIStackViewAlignmentCenter;
+    stack.spacing = 3.0;
+    stack.userInteractionEnabled = NO;
+    [tile addSubview:stack];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [tile.heightAnchor constraintEqualToConstant:70],
+        [stack.centerXAnchor constraintEqualToAnchor:tile.centerXAnchor],
+        [stack.centerYAnchor constraintEqualToAnchor:tile.centerYAnchor],
+        [stack.leadingAnchor constraintGreaterThanOrEqualToAnchor:tile.leadingAnchor constant:4],
+        [stack.trailingAnchor constraintLessThanOrEqualToAnchor:tile.trailingAnchor constant:-4],
+    ]];
+
+    if (detailOut) *detailOut = detail;
+    [tile addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    tile.accessibilityLabel = title;
+    return tile;
 }
 
 // The right-aligned "detail" label inside a row (used for the RootHide row).
@@ -712,7 +858,7 @@ static NSString *homeDeviceModel(void)
     if (self.jailbreaking) return;
     if (settings_run_in_flight()) {
         self.statusLabel.text = CyanideLocalized(@"Jailbreaking…");
-        self.statusLabel.textColor = UIColor.whiteColor;
+        self.statusLabel.textColor = CYLabText();
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreaking…") enabled:NO];
         return;
     }
@@ -722,22 +868,25 @@ static NSString *homeDeviceModel(void)
     BOOL applied = kernel && (sbpid == 0 || saved == (NSInteger)sbpid);
     if (applied) {
         self.statusLabel.text = CyanideLocalized(@"Jailbroken");
-        self.statusLabel.textColor = [UIColor colorWithRed:0.80 green:1.0 blue:0.82 alpha:1.0];
+        self.statusLabel.textColor = CYLabGood();
         self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · auto-restores after respring");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak Again") enabled:YES];
+        [self.ringView setProgress:1.0 text:@"100%"];
     } else if (kernel && sbpid > 0) {
         // SpringBoard restarted (respring): the injected tweaks are gone but the
         // kernel session is parked in launchd. Re-attach and re-apply right away.
         self.statusLabel.text = CyanideLocalized(@"Resprung");
-        self.statusLabel.textColor = [UIColor colorWithRed:1.0 green:0.90 blue:0.60 alpha:1.0];
+        self.statusLabel.textColor = CYLabWarn();
         self.detailLabel.text = CyanideLocalized(@"SpringBoard restarted — auto-restoring…");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Restore") enabled:YES];
+        [self.ringView setProgress:0.0 text:@"—"];
         [self scheduleAutoRestore];
     } else {
         self.statusLabel.text = CyanideLocalized(@"Not Jailbroken");
-        self.statusLabel.textColor = UIColor.whiteColor;
+        self.statusLabel.textColor = CYLabText();
         self.detailLabel.text = CyanideLocalized(@"Tap the button below to start");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak") enabled:YES];
+        [self.ringView setProgress:0.0 text:@"0%"];
     }
 }
 
@@ -843,9 +992,10 @@ static NSString *homeDeviceModel(void)
     self.progressView.hidden = NO;
     self.progressView.progress = self.fakeProgress;
     self.statusLabel.text = CyanideLocalized(@"Jailbreaking…");
-    self.statusLabel.textColor = UIColor.whiteColor;
+    self.statusLabel.textColor = CYLabText();
     self.detailLabel.text = CyanideLocalized(@"Racing kernel allocator for r/w primitives");
     [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreaking…") enabled:NO];
+    [self.ringView setProgress:0.04 text:@"…"];
 
     [self.progressTimer invalidate];
     self.progressTimer = [NSTimer scheduledTimerWithTimeInterval:0.35
@@ -868,6 +1018,8 @@ static NSString *homeDeviceModel(void)
     self.fakeProgress += (0.93 - self.fakeProgress) * 0.06 + 0.004;
     if (self.fakeProgress > 0.93) self.fakeProgress = 0.93;
     [self.progressView setProgress:self.fakeProgress animated:YES];
+    [self.ringView setProgress:self.fakeProgress
+                           text:[NSString stringWithFormat:@"%.0f%%", self.fakeProgress * 100.0]];
 }
 
 - (void)applyStatusDidChange:(NSNotification *)note
@@ -890,13 +1042,14 @@ static NSString *homeDeviceModel(void)
 
     if (success && !partial) {
         self.progressView.progress = 1.0;
+        [self.ringView setProgress:1.0 text:@"100%"];
         [self rootHideApplyScrub];
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
         pid_t sbpid = homeSpringBoardPID();
         if (sbpid > 0) [defaults setInteger:sbpid forKey:kRootHideSBPIDKey];
         [defaults synchronize];
         self.statusLabel.text = CyanideLocalized(@"Jailbroken");
-        self.statusLabel.textColor = [UIColor colorWithRed:0.80 green:1.0 blue:0.82 alpha:1.0];
+        self.statusLabel.textColor = CYLabGood();
         self.detailLabel.text = CyanideLocalized(@"Semi-jailbreak active · auto-restores after respring");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak Again") enabled:YES];
         BOOL openPackages = self.openPackageManagerAfterRun;
@@ -911,8 +1064,9 @@ static NSString *homeDeviceModel(void)
         });
     } else {
         self.progressView.hidden = YES;
+        [self.ringView setProgress:0.0 text:@"0%"];
         self.statusLabel.text = CyanideLocalized(@"Not Jailbroken");
-        self.statusLabel.textColor = UIColor.whiteColor;
+        self.statusLabel.textColor = CYLabText();
         self.detailLabel.text = msg.length ? msg : CyanideLocalized(@"Jailbreak failed — check the log");
         [self setJailbreakButtonTitle:CyanideLocalized(@"Jailbreak") enabled:YES];
     }
@@ -955,6 +1109,7 @@ static NSString *homeDeviceModel(void)
 - (void)openSettingsTab { [self openTabNamed:@"Settings"]; }
 - (void)openPackagesTab { [self openTabNamed:@"Packages"]; }
 - (void)openLogTab      { [self openTabNamed:@"Log"]; }
+- (void)openLabTab      { [self openTabNamed:@"Lab"]; }
 
 - (void)openTabNamed:(NSString *)title
 {

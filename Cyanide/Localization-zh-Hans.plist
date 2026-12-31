@@ -95,6 +95,8 @@
 		<string>三应用限制</string>
 		<key>@_kolbicz</key>
 		<string>@_kolbicz</string>
+		<key>A draggable always-on-top window: CPU, memory, process count, battery temperature.</key>
+		<string>可拖动置顶浮窗：CPU、内存、进程数、电池温度。</string>
 		<key>A newer Location Services request replaced this one.</key>
 		<string>此请求已被更新的定位服务请求取代。</string>
 		<key>A18 bounded search</key>
@@ -111,6 +113,8 @@
 		<string>访问权限</string>
 		<key>Accuracy</key>
 		<string>精度</string>
+		<key>Actions</key>
+		<string>操作</string>
 		<key>Activate</key>
 		<string>启用</string>
 		<key>Activate Supervision</key>
@@ -143,6 +147,8 @@
 		<string>始终选择</string>
 		<key>An install is still running.</key>
 		<string>安装仍在进行中。</string>
+		<key>Animation Speed</key>
+		<string>动画速度</string>
 		<key>Another Cyanide action is running. Try again in a moment.</key>
 		<string>另一个 Cyanide 操作正在运行。请稍后再试。</string>
 		<key>Another Cyanide action is still running. Try again in a moment.</key>
@@ -153,8 +159,16 @@
 		<string>另一个操作正在运行。请等待其完成后再试。</string>
 		<key>Another action is running. Try again in a moment.</key>
 		<string>另一个操作正在运行。请稍后再试。</string>
+		<key>App Data Manager</key>
+		<string>App 数据管理</string>
 		<key>App Decrypt</key>
 		<string>应用解密</string>
+		<key>App Group / WQ</key>
+		<string>App Group / WQ</string>
+		<key>App Group entitlement check and the worse_query feature map.</key>
+		<string>App Group entitlement 检查 + worse_query 功能表。</string>
+		<key>App Group · Data &amp; Appearance</key>
+		<string>App Group · 数据与外观</string>
 		<key>App Icon</key>
 		<string>应用图标</string>
 		<key>App Switcher Grid</key>
@@ -169,6 +183,8 @@
 		<string>应用玻璃设置</string>
 		<key>Apply Installer changes right away</key>
 		<string>立即应用安装器更改</string>
+		<key>Apply Limit</key>
+		<string>应用上限</string>
 		<key>Apply Lock Screen Duration</key>
 		<string>应用锁屏时长</string>
 		<key>Apply Now</key>
@@ -179,6 +195,8 @@
 		<string>立即应用样式</string>
 		<key>Apply only this tweak now? The rest of the queue stays as it is.</key>
 		<string>现在只应用这项调整？队列中的其他项目保持不变。</string>
+		<key>Apply to SpringBoard</key>
+		<string>应用到 SpringBoard</string>
 		<key>Apps in use are left alone.</key>
 		<string>正在使用的应用会被跳过。</string>
 		<key>Arrange icons by page</key>
@@ -211,6 +229,8 @@
 		<string>媒体播放时阻止 — 开发中</string>
 		<key>Block in Low Power Mode — In progress</key>
 		<string>低电量模式下阻止 — 开发中</string>
+		<key>Blocked — unlock the Terminus token below</key>
+		<string>被拦截 — 先点下面的 Terminus 令牌</string>
 		<key>Blockers</key>
 		<string>阻止条件</string>
 		<key>Bottom Y offset</key>
@@ -221,6 +241,8 @@
 		<string>弹跳</string>
 		<key>Browse and install JS tweaks from repos</key>
 		<string>浏览并安装仓库中的 JS 调整</string>
+		<key>Browse every app container: backup, cache, replace files.</key>
+		<string>浏览所有 App 容器：备份、清缓存、替换文件。</string>
 		<key>Browse files and edit plists</key>
 		<string>浏览文件并编辑 plist</string>
 		<key>Cache Cleaner</key>
@@ -285,6 +307,8 @@
 		<string>清除已选主题</string>
 		<key>Clear Selected Video</key>
 		<string>清除已选视频</string>
+		<key>Clear caches, logs and leftovers.</key>
+		<string>清缓存、日志和残留文件。</string>
 		<key>Close</key>
 		<string>关闭</string>
 		<key>Close Cyanide</key>
@@ -321,10 +345,14 @@
 		<string>崩溃日志和应用缓存</string>
 		<key>Crash logs can only be read with kernel access. Tap here to run Terminus.</key>
 		<string>只有获得内核访问权限才能读取崩溃日志。轻点此处运行 Terminus。</string>
+		<key>Crash reports for every app.</key>
+		<string>所有 App 的崩溃报告。</string>
 		<key>Create</key>
 		<string>创建</string>
 		<key>Current (with unsaved changes)</key>
 		<string>当前（有未保存更改）</string>
+		<key>Current Identity</key>
+		<string>当前身份</string>
 		<key>Cut</key>
 		<string>剪切</string>
 		<key>Cyanide has no saved kernel access (for example after a restart). Open Cyanide and run it once, then try again.</key>
@@ -411,10 +439,14 @@
 		<string>启用常亮</string>
 		<key>Enable Changes?</key>
 		<string>允许修改？</string>
+		<key>Enable Drag Coefficient</key>
+		<string>启用动画加速</string>
 		<key>Enable OTA Updates</key>
 		<string>启用 OTA 更新</string>
 		<key>Enabled</key>
 		<string>已启用</string>
+		<key>Every app's data container.</key>
+		<string>所有 App 的数据容器。</string>
 		<key>Explosion Pulse</key>
 		<string>爆炸脉冲</string>
 		<key>Export</key>
@@ -445,6 +477,10 @@
 		<string>正在查找应用…</string>
 		<key>First page icons</key>
 		<string>首页图标数</string>
+		<key>Floating Monitor HUD</key>
+		<string>系统监视浮窗</string>
+		<key>Floating window: CPU, memory, process count, battery temperature.</key>
+		<string>浮窗：CPU、内存、进程数、电池温度。</string>
 		<key>Folder Size</key>
 		<string>文件夹大小</string>
 		<key>Folders to Clean</key>
@@ -483,6 +519,8 @@
 		<string>隐藏设置</string>
 		<key>Hide</key>
 		<string>隐藏</string>
+		<key>Hide Injection Traces</key>
+		<string>隐藏注入痕迹</string>
 		<key>Hide icon labels</key>
 		<string>隐藏图标标签</string>
 		<key>Home</key>
@@ -537,6 +575,8 @@
 		<string>开发中</string>
 		<key>Include Dock</key>
 		<string>包含程序坞</string>
+		<key>Injection Traces</key>
+		<string>注入痕迹</string>
 		<key>Inspect processes without kernel access</key>
 		<string>无需内核访问即可查看进程</string>
 		<key>Install</key>
@@ -547,10 +587,14 @@
 		<string>等待安装</string>
 		<key>Installed</key>
 		<string>已安装</string>
+		<key>Installed .app bundles.</key>
+		<string>已安装的 .app 包。</string>
 		<key>Invalid Value</key>
 		<string>值无效</string>
 		<key>Invalid request.</key>
 		<string>无效的请求。</string>
+		<key>Issue + consume a sandbox extension for / and /private/var.</key>
+		<string>为 / 和 /private/var 签发并消费沙盒扩展。</string>
 		<key>JIT Enabler</key>
 		<string>JIT 启用器</string>
 		<key>Jailbreak</key>
@@ -563,12 +607,32 @@
 		<string>越狱中…</string>
 		<key>Jailbroken</key>
 		<string>已越狱</string>
+		<key>Jetsam</key>
+		<string>jetsam 调参</string>
+		<key>Jetsam · Keep-Alive Tuning</key>
+		<string>jetsam · 后台保活调参</string>
+		<key>Jump</key>
+		<string>跳转</string>
+		<key>KRW session active</key>
+		<string>KRW 会话已激活</string>
 		<key>Keep Current</key>
 		<string>保持当前</string>
 		<key>Keep app alive in background</key>
 		<string>后台保持应用运行</string>
+		<key>Kernel &amp; Privilege</key>
+		<string>内核与权限</string>
 		<key>Kernel Access Ready</key>
 		<string>内核访问已就绪</string>
+		<key>Kernel Log</key>
+		<string>内核日志</string>
+		<key>Kernel Log (klog)</key>
+		<string>内核日志 (klog)</string>
+		<key>Kernel Memory</key>
+		<string>内核内存</string>
+		<key>Kernel Memory Editor</key>
+		<string>内核内存编辑器</string>
+		<key>Kernel R/W (Terminus)</key>
+		<string>内核读写 (Terminus)</string>
 		<key>Kernel access could not be acquired. Run the chain, then try again.</key>
 		<string>无法获取内核访问。请运行链后重试。</string>
 		<key>Kernel access for the tools</key>
@@ -581,6 +645,8 @@
 		<string>键</string>
 		<key>Key Exists</key>
 		<string>键已存在</string>
+		<key>Lab</key>
+		<string>实验室</string>
 		<key>Language</key>
 		<string>语言</string>
 		<key>Language changed</key>
@@ -675,8 +741,12 @@
 		<string>不支持</string>
 		<key>Not a regular file.</key>
 		<string>不是普通文件。</string>
+		<key>Not armed — run the jailbreak on the home tab first</key>
+		<string>未就绪 — 先回首页运行一次越狱</string>
 		<key>Not yet available</key>
 		<string>尚不可用</string>
+		<key>Nothing to replay yet — apply a tweak first.</key>
+		<string>还没有可重放的内容 — 先应用一个 tweak。</string>
 		<key>OK</key>
 		<string>好</string>
 		<key>OTA Updates</key>
@@ -687,6 +757,10 @@
 		<string>开</string>
 		<key>On Disk</key>
 		<string>磁盘上的版本</string>
+		<key>On SPTM devices (iOS 17+ A15+, iOS 27 A13+) proc_ro and MAC labels are read-only: the ucred write EFAULTs. The Terminus sandbox extension is the working path to /var.</key>
+		<string>SPTM 设备（iOS 17+ A15+、iOS 27 A13+）上 proc_ro 与 MAC 标签是只读的：ucred 写入会 EFAULT。能走通的是 Terminus 沙盒扩展。</string>
+		<key>One-Tap Actions</key>
+		<string>一键操作</string>
 		<key>Open QuickLoader</key>
 		<string>打开 QuickLoader</string>
 		<key>Open as Text / Hex / Info</key>
@@ -717,6 +791,8 @@
 		<string>视差效果已关闭。现在注销以应用吗?</string>
 		<key>Passcode Style</key>
 		<string>密码样式</string>
+		<key>Per-process memory limit (MB)</key>
+		<string>单进程内存上限 (MB)</string>
 		<key>Performance HUD</key>
 		<string>性能 HUD</string>
 		<key>Permissions</key>
@@ -733,8 +809,12 @@
 		<string>正在准备…</string>
 		<key>Process Viewer</key>
 		<string>进程查看器</string>
+		<key>Put the original ucred back (no-op when not elevated).</key>
+		<string>把原来的 ucred 放回去（未提权时无操作）。</string>
 		<key>Queue</key>
 		<string>队列</string>
+		<key>Quick Access (token required)</key>
+		<string>快捷入口（需先解锁令牌）</string>
 		<key>Quick Actions</key>
 		<string>快捷操作</string>
 		<key>QuickLoader</key>
@@ -743,10 +823,20 @@
 		<string>退出</string>
 		<key>Racing kernel allocator for r/w primitives</key>
 		<string>正在抢占内核分配器（r/w 原语）</string>
+		<key>Re-run the tweaks applied last time.</key>
+		<string>重新执行上一次的 tweak 注入。</string>
+		<key>Read</key>
+		<string>读取</string>
+		<key>Read + write allowed (token active)</key>
+		<string>可读写（令牌已激活）</string>
 		<key>Read Current Status</key>
 		<string>读取当前状态</string>
 		<key>Read Current Value</key>
 		<string>读取当前值</string>
+		<key>Read current memlimit properties</key>
+		<string>读取当前 memlimit 属性</string>
+		<key>Reading kern.msgbuf…</key>
+		<string>正在读取 kern.msgbuf…</string>
 		<key>Reading the current value…</key>
 		<string>正在读取当前值…</string>
 		<key>Reboot</key>
@@ -765,6 +855,8 @@
 		<string>刷新率</string>
 		<key>Refreshing sources…</key>
 		<string>正在刷新软件源…</string>
+		<key>Region code, Apple Intelligence, Stage Manager, Dynamic Island layout.</key>
+		<string>区域码、Apple 智能、台前调度、灵动岛布局。</string>
 		<key>Remind Me Later</key>
 		<string>稍后提醒我</string>
 		<key>Removal pending</key>
@@ -791,6 +883,8 @@
 		<string>重命名</string>
 		<key>Rename Key</key>
 		<string>重命名键</string>
+		<key>Replay Last Injection</key>
+		<string>重放上次注入</string>
 		<key>Repo sources</key>
 		<string>仓库来源</string>
 		<key>RepoTweaks</key>
@@ -823,6 +917,8 @@
 		<string>恢复</string>
 		<key>Restore All Glass</key>
 		<string>恢复所有玻璃效果</string>
+		<key>Restore Credentials</key>
+		<string>还原凭据</string>
 		<key>Restore Icon Layout</key>
 		<string>恢复图标布局</string>
 		<key>Restore Original</key>
@@ -849,6 +945,8 @@
 		<string>还原</string>
 		<key>Review Folders</key>
 		<string>查看文件夹</string>
+		<key>Root &amp; Sandbox</key>
+		<string>权限与沙盒</string>
 		<key>Root Access needs kernel access. Pull down to start a run.</key>
 		<string>Root 访问需要内核访问权限。下拉即可开始运行。</string>
 		<key>RootHide Hiding</key>
@@ -857,14 +955,22 @@
 		<string>RootHide 隐藏已开启：每次开机随机 jbrand，不在 App 容器外写任何文件，常见越狱检测路径 0 命中。</string>
 		<key>RootHide hiding is off.</key>
 		<string>RootHide 隐藏已关闭。</string>
+		<key>RootHide status, detection scan and environment scrub.</key>
+		<string>RootHide 状态、检测扫描与环境清理。</string>
 		<key>Run Again</key>
 		<string>再次运行</string>
+		<key>Run Detection Scan</key>
+		<string>运行检测扫描</string>
 		<key>Run Exploit</key>
 		<string>运行漏洞利用</string>
 		<key>Run a local .js tweak file</key>
 		<string>运行本地 .js 调整文件</string>
 		<key>SBCustomizer</key>
 		<string>SBCustomizer</string>
+		<key>Sandbox /private/var</key>
+		<string>沙盒 /private/var</string>
+		<key>Sandbox Token · File Access</key>
+		<string>沙盒令牌 · 文件访问</string>
 		<key>Save</key>
 		<string>保存</string>
 		<key>Save Changes?</key>
@@ -877,6 +983,8 @@
 		<string>正在扫描进程…</string>
 		<key>Screen Shape</key>
 		<string>屏幕形状</string>
+		<key>Scrub Environment Variables</key>
+		<string>清理环境变量</string>
 		<key>Search</key>
 		<string>搜索</string>
 		<key>Search all tweaks</key>
@@ -1015,12 +1123,20 @@
 		<string>系统清理</string>
 		<key>System Info</key>
 		<string>系统信息</string>
+		<key>System Monitor</key>
+		<string>系统监视</string>
+		<key>System Monitor HUD</key>
+		<string>系统监视浮窗</string>
 		<key>Tap the button below to start</key>
 		<string>点击下方按钮开始半越狱</string>
 		<key>Target</key>
 		<string>目标</string>
 		<key>Tendies Wallpapers</key>
 		<string>Tendies 壁纸</string>
+		<key>Tendies wallpapers for the Lock Screen gallery.</key>
+		<string>Tendies 壁纸（锁屏画廊）。</string>
+		<key>Terminus sandbox extension — read /var, unified logs and every app container.</key>
+		<string>Terminus 沙盒扩展 — 读 /var、unified 日志和所有 App 容器。</string>
 		<key>The 10-minute limit is active.</key>
 		<string>10 分钟限制正在生效。</string>
 		<key>The 10-minute limit is back. Check who can send to you in the AirDrop settings.</key>
@@ -1071,6 +1187,8 @@
 		<string>流量历史</string>
 		<key>Try the pe_v3 exploit path?</key>
 		<string>尝试 pe_v3 漏洞路径？</string>
+		<key>Try uid=0 (borrow launchd ucred)</key>
+		<string>尝试 uid=0（借 launchd ucred）</string>
 		<key>Turn Off Parallax</key>
 		<string>关闭视差效果</string>
 		<key>Turn system services off and on</key>
@@ -1087,14 +1205,20 @@
 		<string>微调</string>
 		<key>Twitter</key>
 		<string>Twitter</string>
+		<key>UIAnimationDragCoefficient — 0.1× to 1.0× respring-free.</key>
+		<string>UIAnimationDragCoefficient — 0.1×–1.0×，免 respring。</string>
 		<key>UNSUPPORTED</key>
 		<string>不支持</string>
 		<key>UPDATE</key>
 		<string>更新</string>
 		<key>Unfinished Saves</key>
 		<string>未完成的保存</string>
+		<key>Unified log (tracev3) — read after the token is active.</key>
+		<string>unified 日志 (tracev3) — 解锁令牌后可读。</string>
 		<key>Unknown Source</key>
 		<string>未知源</string>
+		<key>Unlock Sandbox Token (Terminus)</key>
+		<string>解锁沙盒令牌 (Terminus)</string>
 		<key>Unsupported</key>
 		<string>不支持</string>
 		<key>Up to Date</key>
@@ -1127,8 +1251,12 @@
 		<string>查看日志</string>
 		<key>View Release</key>
 		<string>查看发行版</string>
+		<key>WQ · App Group Status</key>
+		<string>WQ · App Group 状态</string>
 		<key>Wallet Card Art</key>
 		<string>钱包卡片图案</string>
+		<key>Wallpaper &amp; Lock Screen</key>
+		<string>壁纸与锁屏</string>
 		<key>Watch Pairing</key>
 		<string>手表配对</string>
 		<key>Weekday + time</key>
@@ -1137,10 +1265,20 @@
 		<string>新功能</string>
 		<key>Working</key>
 		<string>正在处理</string>
+		<key>Write</key>
+		<string>写入</string>
+		<key>Writes proc_ro-&gt;p_ucred — expected to fail on SPTM.</key>
+		<string>写 proc_ro-&gt;p_ucred — SPTM 上预计失败。</string>
 		<key>hits</key>
 		<string>命中</string>
 		<key>iPad Dock</key>
 		<string>iPad 程序坞</string>
+		<key>kern.msgbuf — the kernel ring buffer, including boot-stage printk.</key>
+		<string>kern.msgbuf — 内核环形缓冲，含启动阶段 printk。</string>
+		<key>kread / kwrite — hex dump and patch kernel memory.</key>
+		<string>kread / kwrite — hex 查看与改写内核内存。</string>
+		<key>memorystatus_control — task limit and jetsam priority.</key>
+		<string>memorystatus_control — 进程内存上限与 jetsam 优先级。</string>
 		<key>watchOS Pairing Limit</key>
 		<string>watchOS 配对限制</string>
 		<key>watchOS limit</key>

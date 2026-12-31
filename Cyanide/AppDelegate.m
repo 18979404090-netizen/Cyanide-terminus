@@ -14,6 +14,7 @@
 #import "tweaks/daemon_catalog.h"
 #import "LogTextView.h"
 #import "utils/ProcessTelemetry.h"
+#import "lab/CYMonitorHUD.h"
 #import "installer/PackageQueue.h"
 #import <signal.h>
 #import <sys/stat.h>
@@ -81,6 +82,7 @@ static dispatch_source_t g_sigterm_source;
     ds_keepalive_apply_enabled([[NSUserDefaults standardUserDefaults] boolForKey:kSettingsKeepAlive]);
     [self installTerminationHandlers];
     [self installBarAppearances];
+    [[CYMonitorHUD sharedHUD] restoreIfEnabled];
     if ([[NSUserDefaults standardUserDefaults] boolForKey:@"ProcessTelemetrySelfTest"]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
@@ -230,20 +232,43 @@ static dispatch_source_t g_sigterm_source;
 }
 
 - (void)installBarAppearances {
-    // Use the system's default glass material for ALL appearance states so the
-    // bar never crossfades between transparent and blurred when content
-    // scrolls past the edge. This is what UIKit's own apps do post-iOS 15.
+    // Aurora (v10): deep navy glass bars with a cyan accent. Same material in
+    // every state so the bar never crossfades when content scrolls past the
+    // edge.
+    UIColor *barBG = [UIColor colorWithRed:0x0B/255.0 green:0x10/255.0 blue:0x22/255.0 alpha:0.94];
+    UIColor *accent = [UIColor colorWithRed:0x5E/255.0 green:0xE1/255.0 blue:0xFF/255.0 alpha:1.0];
+    UIColor *ink = [UIColor colorWithRed:0xEA/255.0 green:0xF0/255.0 blue:0xFF/255.0 alpha:1.0];
+    UIColor *dim = [UIColor colorWithWhite:1.0 alpha:0.55];
+
     UINavigationBarAppearance *nav = [[UINavigationBarAppearance alloc] init];
     [nav configureWithDefaultBackground];
+    nav.backgroundColor = barBG;
+    nav.titleTextAttributes = @{ NSForegroundColorAttributeName: ink };
+    nav.largeTitleTextAttributes = @{ NSForegroundColorAttributeName: ink };
     UINavigationBar.appearance.standardAppearance = nav;
     UINavigationBar.appearance.scrollEdgeAppearance = nav;
     UINavigationBar.appearance.compactAppearance = nav;
     UINavigationBar.appearance.compactScrollEdgeAppearance = nav;
+    UINavigationBar.appearance.tintColor = accent;
 
     UITabBarAppearance *tab = [[UITabBarAppearance alloc] init];
     [tab configureWithDefaultBackground];
+    tab.backgroundColor = barBG;
+    tab.stackedLayoutAppearance.normal.iconColor = dim;
+    tab.stackedLayoutAppearance.normal.titleTextAttributes = @{ NSForegroundColorAttributeName: dim };
+    tab.stackedLayoutAppearance.selected.iconColor = accent;
+    tab.stackedLayoutAppearance.selected.titleTextAttributes = @{ NSForegroundColorAttributeName: accent };
+    tab.inlineLayoutAppearance.normal.iconColor = dim;
+    tab.inlineLayoutAppearance.normal.titleTextAttributes = @{ NSForegroundColorAttributeName: dim };
+    tab.inlineLayoutAppearance.selected.iconColor = accent;
+    tab.inlineLayoutAppearance.selected.titleTextAttributes = @{ NSForegroundColorAttributeName: accent };
+    tab.compactInlineLayoutAppearance.normal.iconColor = dim;
+    tab.compactInlineLayoutAppearance.normal.titleTextAttributes = @{ NSForegroundColorAttributeName: dim };
+    tab.compactInlineLayoutAppearance.selected.iconColor = accent;
+    tab.compactInlineLayoutAppearance.selected.titleTextAttributes = @{ NSForegroundColorAttributeName: accent };
     UITabBar.appearance.standardAppearance = tab;
     UITabBar.appearance.scrollEdgeAppearance = tab;
+    UITabBar.appearance.tintColor = accent;
 }
 
 
